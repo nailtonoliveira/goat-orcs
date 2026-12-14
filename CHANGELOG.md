@@ -28,5 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed `re.sub` backreference handling in `install.sh` managed policy blocks (`SEC-05`, `#3`).
 
 ### Changed
+- **Breaking (`test_cmd`):** `goat_pipeline.py` enforces single-command execution via `shell=False` (`shlex.split`) and rejects shell operators/metacharacters (`&&`, `||`, `;`, `|`, redirects, command substitution) for SEC-01 command-injection hardening, so chained commands such as `cd subproject && npx vitest run` are refused. Migrate subdirectory test runs to tool directory flags (e.g., `npm --prefix subproject test`, `pytest subproject/tests -q`, `python3 -m unittest discover -s subproject/tests`) or set `Cwd` on `run_workflow` (`#44`).
 - `goat-router` pipeline (`goat_pipeline.py`) now reports `status: "unverified"` (with `trace.test_passed: null` and an explanatory `test.reason`) instead of `"passed"` when no automated test command executes (`#30`).
 - Updated `README.md` and `README.pt-BR.md` with modeled benchmark numbers, non-affiliation legal notices, and official-vs-fork guidance (`#9`).
