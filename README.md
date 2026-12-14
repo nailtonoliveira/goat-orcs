@@ -160,6 +160,19 @@ In **Antigravity (`agy`)**, simply ask the agent to run a multi-step task (or ex
 > - `test_cmd` runs a **single explicit command** directly via `shell=False` (`shlex.split`), rejecting unquoted shell operators (`&&`, `||`, `;`, `|`, redirects, or command substitution).
 > - `allow_suggested_test_cmd` defaults to **`false`** so LLM-suggested test commands are never executed unless you explicitly opt in. Even when enabled in trusted repositories, suggested commands are validated against a strict runner allowlist (`pytest`, `python3 -m unittest`, `npm test`, `vitest --run`, `go test`, `cargo test`) with no shell metacharacters, dangerous runner flags, or `..` path traversal.
 
+### `test_cmd` Single-Command Restriction & Subdirectory Tests
+
+By design (SEC-01 command-injection hardening), `goat_pipeline.py` parses `test_cmd` with `shlex.split` and executes a **single command** with `shell=False`. Shell operators and metacharacters (`&&`, `||`, `;`, `|`, `>`, `<`, `>>`, `<<`, `&`, `` ` ``, `$(`) are rejected before execution.
+
+- **What fails now:** Chained shell commands such as `cd subproject && npx vitest run` fail validation with `Unsupported shell operator '&&' in test_cmd`.
+- **How to run tests in a subdirectory today:**
+  - Pass the test runner's own directory or path flag:
+    - `npm --prefix subproject test`
+    - `pytest subproject/tests -q`
+    - `python3 -m unittest discover -s subproject/tests`
+  - Or set the workflow working directory (`Cwd` on `run_workflow`) to the subproject root (or wrap multi-step setups in an explicit script such as `./scripts/run_tests.sh`).
+- **Roadmap:** A dedicated `test_cwd` parameter is being evaluated for `v0.2.0`.
+
 In **Claude Code / Codex / OpenCode**, invoke the `goat-router` skill with your task and test command; the agent follows the same 5-phase model-tiered workflow.
 
 ---
