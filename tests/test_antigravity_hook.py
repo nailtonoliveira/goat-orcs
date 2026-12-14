@@ -102,6 +102,7 @@ class TestAntigravityHook(unittest.TestCase):
             "Dialog Coordinator",
             "Docker Architect",
             "Latest Release Planner",
+            "Blogging Platform Designer",
         ):
             with self.subTest(role=role):
                 out = run_hook(
@@ -118,14 +119,14 @@ class TestAntigravityHook(unittest.TestCase):
                 )
                 self.assertEqual(out, {"decision": "allow"})
 
-        # "catalog" / "login" / "docker" / "latest" inside research role should route to flash, not flash_lite.
+        # Substring false positives inside research role should route to flash, not flash_lite.
         out = run_hook(
             {
                 "toolCall": {
                     "name": "invoke_subagent",
                     "args": {
                         "TypeName": "research",
-                        "Role": "Catalog Login Docker Latest",
+                        "Role": "Catalog Login Docker Latest Blogging",
                         "Model": "inherit",
                     },
                 }
@@ -142,6 +143,11 @@ class TestAntigravityHook(unittest.TestCase):
             ("self", "Crypto Explorer", "Scan key storage"),
             ("research", "Log Analyzer", "Verify payment webhook handling"),
             ("research", "Codebase Explorer", "Inspect authentication and payments flows"),
+            ("research", "Codebase Explorer", "Trace payment_flow state transitions"),
+            ("research", "Log Scanner", "Check auth_service token parsing"),
+            ("self", "Symbol Lookup", "Inspect auth-service middleware"),
+            ("research", "Log Scanner", "Run security_audit on endpoints"),
+            ("self", "Symbol Finder", "Inspect crypto_utils key derivation"),
         ]
         for type_name, role, prompt in cases:
             with self.subTest(type_name=type_name, role=role, prompt=prompt):
@@ -202,6 +208,20 @@ class TestAntigravityHook(unittest.TestCase):
             }
         )
         self.assertEqual(out_author["overwrite"], {"Model": STANDARD})
+
+        out_test_runner = run_hook(
+            {
+                "toolCall": {
+                    "name": "invoke_subagent",
+                    "args": {
+                        "TypeName": "self",
+                        "Role": "test_runner",
+                        "Model": "inherit",
+                    },
+                }
+            }
+        )
+        self.assertEqual(out_test_runner["overwrite"], {"Model": STANDARD})
 
 
 if __name__ == "__main__":

@@ -40,10 +40,13 @@ STANDARD_KEYWORDS = (
 )
 
 
+_TOKEN_START = r"(?<![A-Za-z0-9])"
+_TOKEN_END = r"(?![A-Za-z0-9])"
+
 SECURITY_BLOCKLIST_RE = re.compile(
-    r"\b(?:security|securities|audit(?:s|ed|ing|or|ors)?|"
+    rf"{_TOKEN_START}(?:security|securities|audit(?:s|ed|ing|or|ors)?|"
     r"auth(?:enticat(?:e|ed|es|ing|ion)|oriz(?:e|ed|es|ing|ation)|n|z)?|"
-    r"crypto(?:graphy|graphic)?|payments?)\b",
+    rf"crypto(?:graphy|graphic)?|payments?){_TOKEN_END}",
     re.IGNORECASE,
 )
 
@@ -93,7 +96,10 @@ def load_tiers(cli: str = "antigravity") -> dict[str, str]:
 def _has_keyword(text: str, keywords: tuple[str, ...]) -> bool:
     if not text:
         return False
-    return any(re.search(rf"\b{re.escape(kw)}\b", text, re.IGNORECASE) for kw in keywords)
+    return any(
+        re.search(rf"{_TOKEN_START}{re.escape(kw)}{_TOKEN_END}", text, re.IGNORECASE)
+        for kw in keywords
+    )
 
 
 def _is_security_sensitive(text: str) -> bool:

@@ -92,6 +92,7 @@ class TestClaudeCodeHook(unittest.TestCase):
             "Refactor dialog component",
             "Update docker image",
             "Fetch latest schema",
+            "Write blogging module",
         ):
             with self.subTest(description=description):
                 out = run_hook(
@@ -113,6 +114,11 @@ class TestClaudeCodeHook(unittest.TestCase):
             ("Explore", "Search files", "Inspect crypto key rotation"),
             ("general-purpose", "Scan logs for errors", "Debug payment checkout failure"),
             ("Explore", "Explore codebase", "Review authentication and payments"),
+            ("Explore", "Explore payment_flow", "Trace payment_flow state transitions"),
+            ("general-purpose", "Scan auth_service logs", "Check auth_service token parsing"),
+            ("Explore", "Search auth-service routes", "Inspect auth-service middleware"),
+            ("general-purpose", "Scan logs", "Run security_audit on endpoints"),
+            ("Explore", "Search files", "Inspect crypto_utils key derivation"),
         ]
         for subagent_type, description, prompt in cases:
             with self.subTest(subagent_type=subagent_type, description=description, prompt=prompt):
@@ -172,6 +178,21 @@ class TestClaudeCodeHook(unittest.TestCase):
         self.assertEqual(
             out_author["hookSpecificOutput"]["updatedInput"]["model"],
             LIGHTWEIGHT,
+        )
+
+        out_test_runner = run_hook(
+            {
+                "tool_name": "Agent",
+                "tool_input": {
+                    "subagent_type": "general-purpose",
+                    "description": "Run test_runner suite",
+                },
+            }
+        )
+        self.assertIsNotNone(out_test_runner)
+        self.assertEqual(
+            out_test_runner["hookSpecificOutput"]["updatedInput"]["model"],
+            STANDARD,
         )
 
 
