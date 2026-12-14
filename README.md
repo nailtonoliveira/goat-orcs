@@ -206,6 +206,7 @@ python3 -m unittest discover -s tests -v
 - **Canonical Repository:** The official source for Quota Router is [`nailtonoliveira/quota-router`](https://github.com/nailtonoliveira/quota-router).
 - **MIT License & Forks:** Forks and adaptations are welcome under the [MIT License](LICENSE). Third-party forks are independent and should not represent themselves as official upstream releases.
 - **Release Integrity:** Official releases include a `VERSION` file and `SHA256SUMS` checksums so you can verify artifact integrity before installation.
+- **Trademarks & Attribution:** See [TRADEMARK.md](TRADEMARK.md) for fork naming/logo guidelines, official release provenance details, and non-affiliation notices.
 
 ---
 
