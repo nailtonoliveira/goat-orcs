@@ -40,6 +40,8 @@ Never route or downgrade tasks involving any of the following domains to Lightwe
 - `crypto` (cryptography, hashing, signing, encryption, key management)
 - `payment` (payments, billing, checkout, financial transactions)
 
+Note: Automated keyword-based blocklist checks match isolated words on word boundaries (e.g., `auth`, `security`, `audit`, `crypto`, `payment`); underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` do not match automatically, so include an isolated keyword or assign the **Heavy** tier explicitly.
+
 ## 2. Main Session Cache Hygiene
 
 - Keep the main orchestration session focused on decisions, planning, and targeted edits.

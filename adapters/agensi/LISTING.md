@@ -25,7 +25,7 @@ Quota Router Lite is a self-contained orchestration skill that helps reduce unne
 ### How It Works
 
 1. **Three-Tier Model Routing:** Assigns tasks across **Lightweight** (read-only scanning, log triage, diff review), **Standard** (focused exploration, planning, routine single-module edits), and **Heavy** (complex architecture, concurrency, security-critical work, and failure recovery).
-2. **Security Blocklist:** Tasks touching `auth`, `security`, `audit`, `crypto`, or `payment` are never downgraded and always stay on the Heavy tier.
+2. **Security Blocklist:** Tasks whose descriptions contain isolated high-risk keywords (such as `auth`, `security`, `audit`, `crypto`, or `payment`) are protected from automatic downgrade and stay on the Heavy tier. Because matching uses word boundaries, underscore-joined identifiers (such as `payment_flow`, `auth_service`, or `security_audit`) do not trigger automatic protection—include an isolated keyword or select the Heavy tier explicitly.
 3. **Cache Hygiene:** Keeps the main session focused on decisions and targeted edits, truncates noisy tool outputs, keeps the same Standard worker warm between planning and editing, and passes only compact failure context on escalation.
 4. **Five-Phase Pipeline (`Search -> Plan -> Edit -> Test -> Review`):** Separates read-only discovery from planning and editing, runs non-interactive local tests with zero LLM tokens, and escalates to the Heavy tier only when checks fail or risk is high.
 
