@@ -1,5 +1,9 @@
 # Quota Router (`goat-router`)
 
+[![CI](https://github.com/nailtonoliveira/quota-router/actions/workflows/ci.yml/badge.svg)](https://github.com/nailtonoliveira/quota-router/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-v0.1.0-green.svg)](https://github.com/nailtonoliveira/quota-router/releases)
+
 **English** | [Português (BR)](README.pt-BR.md)
 
 A **multi-CLI orchestration plugin, policy, and staged coding workflow** designed to reduce unnecessary frontier-model token burn and preserve prompt cache across AI coding agents — starting with full native support for **Google Antigravity (`agy`)** and ready-to-use adapters for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode**.
