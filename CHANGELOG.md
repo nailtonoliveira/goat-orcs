@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
 ### Added
 - Initial multi-CLI `quota-router` and `goat-router` architecture (`core/` + adapters for Antigravity, Claude Code, Codex CLI, and OpenCode).
 - Centralized model tier mappings in `core/tiers.json` with runtime discovery and env overrides (`#18`).
