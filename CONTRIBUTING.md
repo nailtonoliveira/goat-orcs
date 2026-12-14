@@ -10,8 +10,8 @@ Thank you for your interest in contributing to **Quota Router**!
 
 ## Branching Rules (No Stacked PRs)
 
-- **Always branch from `origin/main`:** every Issue gets its own branch created directly from the latest `origin/main` (`git fetch origin && git checkout -b <type>/issue-<n>-<slug> origin/main`).
-- **Always target `base: main`:** never open a PR targeting another feature/fix branch. Stacked PRs bypass `main` CI/CodeRabbit triggers and risk leaving commits stranded outside `main`.
+- **One branch per issue from `origin/main`:** create every branch directly from the latest `origin/main` (`git fetch origin && git checkout -b <type>/issue-<n>-<slug> origin/main`).
+- **Never open stacked PRs:** every Pull Request must target `main` directly (`base: main`); base branches other than `main` are not allowed. Stacked PRs bypass `main` CI/CodeRabbit triggers and risk leaving commits stranded outside `main`.
 - **One Issue per PR:** do not mix unrelated fixes or refactors in the same Pull Request.
 
 ## Pull Request Workflow
@@ -19,7 +19,7 @@ Thank you for your interest in contributing to **Quota Router**!
 1. Fork the repository and create a branch from `origin/main`:
    ```bash
    git fetch origin
-   git checkout -b feat/short-description origin/main
+   git checkout -b <type>/issue-<n>-<slug> origin/main
    ```
 2. Make minimal, clean changes and add or update unit tests under `tests/`.
 3. Run checks locally before opening a PR:
@@ -50,9 +50,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 
 - **Automated review:** every Pull Request targeting `main` is automatically reviewed in English (`en-US`, `chill` profile) by **CodeRabbit** (configured in `.coderabbit.yaml`). CodeRabbit comments on bugs, security, and project rules, and does **not** have merge permissions.
 - **How to handle CodeRabbit feedback (avoid review loops):**
-  - Fix **real bugs, security findings, and contract violations**.
-  - Do **not** chase cosmetic nitpicks across endless push cycles; reply or resolve out-of-scope suggestions (`@coderabbitai resolve`) or open a follow-up Issue if worthwhile.
-  - Aim for **at most 2 review rounds** per PR; the maintainer owns the final merge decision.
+  - Address only genuine, actionable findings (**bugs, security issues, correctness errors, and spec/contract mismatches**).
+  - Ignore or briefly acknowledge minor nitpicks **without pushing extra commits** (use `@coderabbitai resolve` for out-of-scope suggestions, or open a follow-up Issue if worthwhile).
+  - **Batch real fixes into a single follow-up push** so PRs stay within **at most 2 review rounds (initial review + follow-up)** and avoid review/push loops; the maintainer owns the final merge decision.
 - **Final approval and merge:** all PRs require green CI checks (`ci-status`) and review/merge by the repository maintainer (`@nailtonoliveira`, enforced via `.github/CODEOWNERS` and GitHub Rulesets).
 
 ## Adding a New CLI Adapter
