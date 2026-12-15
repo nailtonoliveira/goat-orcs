@@ -167,7 +167,7 @@ backup_policy_file() {
     return 0
   fi
 
-  if grep -Fq "$START_MARKER" "$target" 2>/dev/null || grep -Fq "$LEGACY_START_MARKER" "$target" 2>/dev/null; then
+  if grep -Fq "$START_MARKER" "$target" 2>/dev/null && grep -Fq "$END_MARKER" "$target" 2>/dev/null; then
     return 0
   fi
 
@@ -235,16 +235,115 @@ migrate_legacy_dir() {
 
 remove_legacy_dir() {
   local legacy_dir="$1"
+  local backup="${legacy_dir}.bak"
 
-  if [[ ! -e "$legacy_dir" ]]; then
-    return 0
+  if [[ -e "$legacy_dir" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "[dry-run] remove legacy $legacy_dir"
+    else
+      rm -rf "$legacy_dir"
+    fi
   fi
 
-  if [[ "$DRY_RUN" == true ]]; then
-    echo "[dry-run] remove legacy $legacy_dir"
-  else
-    rm -rf "$legacy_dir"
+  if [[ -e "$backup" && ! -f "$backup/VERSION" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "[dry-run] restore $backup -> $legacy_dir"
+    else
+      mkdir -p "$(dirname "$legacy_dir")"
+      mv "$backup" "$legacy_dir"
+    fi
   fi
+}
+
+manage_policy_block() {
+  local action="$1"
+  local src_file="$2"
+  local dst_file="$3"
+
+  python3 - "$action" "$src_file" "$dst_file" "$START_MARKER" "$END_MARKER" "$LEGACY_START_MARKER" "$LEGACY_END_MARKER" <<'PY'
+import pathlib
+import re
+import sys
+
+action, src, dst, start, end, legacy_start, legacy_end = sys.argv[1:8]
+dst_path = pathlib.Path(dst)
+existing = dst_path.read_text(encoding="utf-8")
+
+
+def remove_block_at(text: str, begin: int, finish: int) -> str:
+    before = text[:begin]
+    after = text[finish:]
+    if not before.strip() and not after.strip():
+        return ""
+    if not before.strip():
+        return after.lstrip("\n")
+    if not after.strip():
+        return before.rstrip("\n") + "\n"
+    trailing_nl = len(before) - len(before.rstrip("\n"))
+    leading_nl = len(after) - len(after.lstrip("\n"))
+    if trailing_nl == 0 and leading_nl == 0:
+        sep = ""
+    elif trailing_nl >= 2 or leading_nl >= 2:
+        sep = "\n\n"
+    else:
+        sep = "\n"
+    return before.rstrip("\n") + sep + after.lstrip("\n")
+
+
+def strip_blocks(text: str, s_marker: str, e_marker: str) -> tuple[str, bool]:
+    pattern = re.compile(re.escape(s_marker) + r".*?" + re.escape(e_marker), re.DOTALL)
+    matches = list(pattern.finditer(text))
+    if not matches:
+        return text, False
+    for match in reversed(matches):
+        text = remove_block_at(text, match.start(), match.end())
+    return text, True
+
+
+if action == "remove":
+    updated = existing
+    changed = False
+    for s_m, e_m in ((start, end), (legacy_start, legacy_end)):
+        updated, did_strip = strip_blocks(updated, s_m, e_m)
+        changed = changed or did_strip
+    if not changed:
+        sys.exit(0)
+    if not updated.strip():
+        dst_path.unlink()
+    else:
+        dst_path.write_text(updated, encoding="utf-8")
+    sys.exit(0)
+
+block = f"{start}\n{pathlib.Path(src).read_text(encoding='utf-8').strip()}\n{end}\n"
+cleaned, _ = strip_blocks(existing, legacy_start, legacy_end)
+
+pattern = re.compile(re.escape(start) + r".*?" + re.escape(end), re.DOTALL)
+matches = list(pattern.finditer(cleaned))
+if matches:
+    for match in reversed(matches[1:]):
+        cleaned = remove_block_at(cleaned, match.start(), match.end())
+    match = pattern.search(cleaned)
+    assert match is not None
+    before = cleaned[:match.start()]
+    after = cleaned[match.end():]
+    if not before.strip():
+        prefix = ""
+    else:
+        before_nl = len(before) - len(before.rstrip("\n"))
+        prefix = before.rstrip("\n") + ("\n\n" if before_nl >= 2 else "\n")
+    if not after.strip():
+        suffix = ""
+    else:
+        after_nl = len(after) - len(after.lstrip("\n"))
+        suffix = ("\n" if after_nl >= 2 else "") + after.lstrip("\n")
+    updated = prefix + block + suffix
+elif not cleaned.strip():
+    updated = block
+else:
+    updated = cleaned.rstrip("\n") + "\n\n" + block
+
+dst_path.write_text(updated, encoding="utf-8")
+PY
 }
 
 append_managed_block() {
@@ -261,40 +360,7 @@ append_managed_block() {
   mkdir -p "$(dirname "$dst_file")"
   touch "$dst_file"
 
-  python3 - "$src_file" "$dst_file" "$START_MARKER" "$END_MARKER" "$LEGACY_START_MARKER" "$LEGACY_END_MARKER" <<'PY'
-import pathlib, re, sys
-
-src, dst, start, end, legacy_start, legacy_end = sys.argv[1:7]
-block = f"{start}\n{pathlib.Path(src).read_text(encoding='utf-8').strip()}\n{end}\n"
-dst_path = pathlib.Path(dst)
-existing = dst_path.read_text(encoding="utf-8")
-
-legacy_pattern = re.compile(
-    re.escape(legacy_start) + r".*?" + re.escape(legacy_end) + r"\n?",
-    re.DOTALL,
-)
-cleaned = legacy_pattern.sub("", existing)
-
-pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.DOTALL)
-if pattern.search(cleaned):
-    updated = pattern.sub(lambda _: block, cleaned, count=1)
-    first_end = updated.find(end) + len(end)
-    head = updated[:first_end]
-    tail = updated[first_end:]
-    if tail.startswith("\n"):
-        head += "\n"
-        tail = tail[1:]
-    updated = head + pattern.sub("", tail)
-else:
-    if not cleaned.strip():
-        updated = block
-    else:
-        updated = cleaned.rstrip() + "\n\n" + block
-
-if updated.strip():
-    updated = re.sub(r"\n{3,}", "\n\n", updated).rstrip() + "\n"
-dst_path.write_text(updated, encoding="utf-8")
-PY
+  manage_policy_block upsert "$src_file" "$dst_file"
 }
 
 uninstall_policy_file() {
@@ -321,29 +387,7 @@ uninstall_policy_file() {
     return 0
   fi
 
-  python3 - "$dst_file" "$START_MARKER" "$END_MARKER" "$LEGACY_START_MARKER" "$LEGACY_END_MARKER" <<'PY'
-import pathlib, re, sys
-
-dst, start, end, legacy_start, legacy_end = sys.argv[1:6]
-dst_path = pathlib.Path(dst)
-existing = dst_path.read_text(encoding="utf-8")
-
-changed = False
-for s_m, e_m in ((start, end), (legacy_start, legacy_end)):
-    pattern = re.compile(re.escape(s_m) + r".*?" + re.escape(e_m) + r"\n?", re.DOTALL)
-    if pattern.search(existing):
-        existing = pattern.sub("", existing)
-        changed = True
-
-if not changed:
-    sys.exit(0)
-
-if not existing.strip():
-    dst_path.unlink()
-else:
-    updated = re.sub(r"\n{3,}", "\n\n", existing).strip("\n") + "\n"
-    dst_path.write_text(updated, encoding="utf-8")
-PY
+  manage_policy_block remove "" "$dst_file"
 }
 
 manage_claude_settings() {
@@ -680,15 +724,17 @@ PY
 install_claude_code() {
   local base="$HOME/.claude"
   local src="$REPO_DIR/adapters/claude-code"
-  local already_installed=false
-  [[ -f "$base/skills/goat-orcs/VERSION" || -f "$base/skills/goat-router/VERSION" ]] && already_installed=true
+  local skill_already_installed=false
+  local hooks_already_installed=false
+  [[ -f "$base/skills/goat-orcs/VERSION" ]] && skill_already_installed=true
+  [[ "$skill_already_installed" == true || -f "$base/skills/goat-router/VERSION" ]] && hooks_already_installed=true
   echo "Installing Claude Code adapter -> $base"
 
   manage_claude_settings validate "$base/settings.json"
   migrate_legacy_dir "$base/skills/goat-router"
-  backup_target "$base/skills/goat-orcs" "$already_installed"
-  backup_target "$base/hooks/enforce_subagent_model.py" "$already_installed"
-  backup_target "$base/hooks/tiers.json" "$already_installed"
+  backup_target "$base/skills/goat-orcs" "$skill_already_installed"
+  backup_target "$base/hooks/enforce_subagent_model.py" "$hooks_already_installed"
+  backup_target "$base/hooks/tiers.json" "$hooks_already_installed"
   run_cmd mkdir -p "$base/skills/goat-orcs" "$base/hooks"
   run_cmd cp "$src/skills/goat-orcs/SKILL.md" "$base/skills/goat-orcs/SKILL.md"
   write_version_file "$base/skills/goat-orcs/VERSION"

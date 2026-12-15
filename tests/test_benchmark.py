@@ -242,7 +242,7 @@ class TestBenchmarkSuite(unittest.TestCase):
         self.assertEqual(len(committed_lines), len(generated_lines))
 
         rebranded_line_indices = {0, 9, 33, 39, 60, 77, 81}
-        for idx, (com_line, gen_line) in enumerate(zip(committed_lines, generated_lines)):
+        for idx, (com_line, gen_line) in enumerate(zip(committed_lines, generated_lines, strict=True)):
             if idx in rebranded_line_indices:
                 self.assertIn("goat-orcs", gen_line)
             else:

@@ -766,6 +766,170 @@ class TestInstallScript(unittest.TestCase):
                 self.assertNotIn("<!-- quota-router:start -->", text)
                 self.assertNotIn("<!-- goat-orcs:start -->", text)
 
+    def test_fenced_code_block_blank_lines_preserved_across_migration_upsert_and_uninstall(self) -> None:
+        user_top = (
+            "# Top Rules\n\n"
+            "```python\n"
+            "def first():\n"
+            "    return 1\n\n\n"
+            "def second():\n"
+            "    return 2\n"
+            "```\n\n"
+        )
+        user_bottom = (
+            "\n# Bottom Rules\n\n"
+            "```bash\n"
+            "echo one\n\n\n"
+            "echo two\n"
+            "```\n"
+        )
+        legacy_block = (
+            "<!-- quota-router:start -->\n"
+            "# Legacy Policy\n"
+            "<!-- quota-router:end -->\n"
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+
+            # 1. Migration of CLAUDE.md with legacy markers creates .bak and preserves fenced blank lines
+            claude_md = home / ".claude" / "CLAUDE.md"
+            claude_md.parent.mkdir(parents=True, exist_ok=True)
+            pre_migration_claude = user_top + legacy_block + user_bottom
+            claude_md.write_text(pre_migration_claude, encoding="utf-8")
+
+            dry_claude = self.run_installer("--claude-code", "--dry-run", home=home)
+            self.assertEqual(dry_claude.returncode, 0, dry_claude.stderr)
+            self.assertIn(f"[dry-run] backup {claude_md} -> {claude_md}.bak", dry_claude.stdout)
+            self.assertFalse(pathlib.Path(str(claude_md) + ".bak").exists())
+
+            migrate_claude = self.run_installer("--claude-code", home=home)
+            self.assertEqual(migrate_claude.returncode, 0, migrate_claude.stderr)
+            self.assertEqual(
+                pathlib.Path(str(claude_md) + ".bak").read_text(encoding="utf-8"),
+                pre_migration_claude,
+            )
+            migrated_text = claude_md.read_text(encoding="utf-8")
+            self.assertIn("return 1\n\n\ndef second():", migrated_text)
+            self.assertIn("echo one\n\n\necho two", migrated_text)
+            self.assertNotIn("<!-- quota-router:start -->", migrated_text)
+            self.assertEqual(migrated_text.count("<!-- goat-orcs:start -->"), 1)
+
+            # 2. Codex AGENTS.md: upsert + re-upsert + uninstall without .bak preserves blank lines verbatim
+            codex_agents = home / ".codex" / "AGENTS.md"
+            codex_agents.parent.mkdir(parents=True, exist_ok=True)
+            codex_agents.write_text(user_top.rstrip("\n") + "\n", encoding="utf-8")
+
+            self.assertEqual(self.run_installer("--codex", home=home).returncode, 0)
+            pathlib.Path(str(codex_agents) + ".bak").unlink()
+
+            # Append user bottom section with triple-newline fenced block, then re-run upsert
+            codex_agents.write_text(
+                codex_agents.read_text(encoding="utf-8") + user_bottom,
+                encoding="utf-8",
+            )
+            self.assertEqual(self.run_installer("--codex", home=home).returncode, 0)
+            upserted_codex = codex_agents.read_text(encoding="utf-8")
+            self.assertIn("return 1\n\n\ndef second():", upserted_codex)
+            self.assertIn("echo one\n\n\necho two", upserted_codex)
+
+            # Uninstall strips only the managed block and preserves both user code blocks verbatim
+            self.assertEqual(self.run_installer("--uninstall", "--codex", home=home).returncode, 0)
+            uninstalled_codex = codex_agents.read_text(encoding="utf-8")
+            self.assertEqual(uninstalled_codex, user_top + user_bottom.lstrip("\n"))
+            self.assertNotIn("<!-- goat-orcs:start -->", uninstalled_codex)
+
+            # Existing .bak is never clobbered on legacy migration
+            claude_md.write_text(pre_migration_claude, encoding="utf-8")
+            pathlib.Path(str(claude_md) + ".bak").write_text("# Sentinel backup\n", encoding="utf-8")
+            self.assertEqual(self.run_installer("--claude-code", home=home).returncode, 0)
+            self.assertEqual(
+                pathlib.Path(str(claude_md) + ".bak").read_text(encoding="utf-8"),
+                "# Sentinel backup\n",
+            )
+
+    def test_claude_unmanaged_skill_backed_up_even_with_legacy_goat_router_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+            legacy_skill = home / ".claude" / "skills" / "goat-router"
+            legacy_skill.mkdir(parents=True, exist_ok=True)
+            (legacy_skill / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+
+            hooks_dir = home / ".claude" / "hooks"
+            hooks_dir.mkdir(parents=True, exist_ok=True)
+            (hooks_dir / "enforce_subagent_model.py").write_text("# v0.1.0 hook\n", encoding="utf-8")
+            (hooks_dir / "tiers.json").write_text("{}\n", encoding="utf-8")
+
+            unmanaged_skill = home / ".claude" / "skills" / "goat-orcs"
+            unmanaged_skill.mkdir(parents=True, exist_ok=True)
+            custom_skill_text = "# Custom unmanaged goat-orcs skill\n"
+            (unmanaged_skill / "SKILL.md").write_text(custom_skill_text, encoding="utf-8")
+
+            proc = self.run_installer("--claude-code", home=home)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+
+            skill_bak = home / ".claude" / "skills" / "goat-orcs.bak" / "SKILL.md"
+            self.assertTrue(skill_bak.is_file(), "Unmanaged goat-orcs skill must be backed up")
+            self.assertEqual(skill_bak.read_text(encoding="utf-8"), custom_skill_text)
+            self.assertFalse((hooks_dir / "enforce_subagent_model.py.bak").exists())
+            self.assertFalse((hooks_dir / "tiers.json.bak").exists())
+
+            uninstall = self.run_installer("--uninstall", "--claude-code", home=home)
+            self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+            self.assertEqual(
+                (unmanaged_skill / "SKILL.md").read_text(encoding="utf-8"),
+                custom_skill_text,
+            )
+            self.assertFalse((home / ".claude" / "skills" / "goat-orcs.bak").exists())
+
+    def test_uninstall_does_not_reactivate_managed_legacy_bak_but_restores_unmanaged_bak(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+
+            # Managed v0.1.0 migration snapshots (contain VERSION) must NOT be reactivated
+            managed_agy_bak = home / ".gemini" / "config" / "plugins" / "quota-router.bak"
+            managed_agy_bak.mkdir(parents=True, exist_ok=True)
+            (managed_agy_bak / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+
+            managed_claude_bak = home / ".claude" / "skills" / "goat-router.bak"
+            managed_claude_bak.mkdir(parents=True, exist_ok=True)
+            (managed_claude_bak / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+
+            # Unmanaged user .bak directories (no VERSION) MUST be restored
+            unmanaged_codex_bak = home / ".codex" / "skills" / "goat-router.bak"
+            unmanaged_codex_bak.mkdir(parents=True, exist_ok=True)
+            (unmanaged_codex_bak / "notes.txt").write_text("user codex notes\n", encoding="utf-8")
+
+            unmanaged_opencode_bak = home / ".config" / "opencode" / "skills" / "goat-router.bak"
+            unmanaged_opencode_bak.mkdir(parents=True, exist_ok=True)
+            (unmanaged_opencode_bak / "notes.txt").write_text("user opencode notes\n", encoding="utf-8")
+
+            # --dry-run reports unmanaged restore without modifying disk
+            dry = self.run_installer("--uninstall", "--all", "--dry-run", home=home)
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn(f"[dry-run] restore {unmanaged_codex_bak}", dry.stdout)
+            self.assertTrue(unmanaged_codex_bak.is_dir())
+            self.assertFalse((home / ".codex" / "skills" / "goat-router").exists())
+
+            uninstall = self.run_installer("--uninstall", "--all", home=home)
+            self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+
+            self.assertFalse((home / ".gemini" / "config" / "plugins" / "quota-router").exists())
+            self.assertFalse((home / ".claude" / "skills" / "goat-router").exists())
+            self.assertTrue(managed_agy_bak.is_dir())
+            self.assertTrue(managed_claude_bak.is_dir())
+
+            self.assertEqual(
+                (home / ".codex" / "skills" / "goat-router" / "notes.txt").read_text(encoding="utf-8"),
+                "user codex notes\n",
+            )
+            self.assertEqual(
+                (home / ".config" / "opencode" / "skills" / "goat-router" / "notes.txt").read_text(encoding="utf-8"),
+                "user opencode notes\n",
+            )
+            self.assertFalse(unmanaged_codex_bak.exists())
+            self.assertFalse(unmanaged_opencode_bak.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

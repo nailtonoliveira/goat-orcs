@@ -42,7 +42,7 @@ Never route or downgrade tasks involving any of the following domains to Lightwe
 - `crypto` (cryptography, hashing, signing, encryption, key management)
 - `payment` (payments, billing, checkout, financial transactions)
 
-Note: Automated keyword-based blocklist checks use alphanumeric boundaries (`(?<![A-Za-z0-9])` / `(?![A-Za-z0-9])`) so both isolated keywords (`auth`, `security`, `audit`, `crypto`, `payment`) and underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` trigger protection automatically; for ambiguous or domain-specific phrasing, assign the **Heavy** tier explicitly.
+Note: This standalone skill enforces security routing via prompt-level instructions—treat both isolated keywords (`auth`, `security`, `audit`, `crypto`, `payment`) and underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` as protected domains, and assign the **Heavy** tier explicitly for ambiguous or domain-specific phrasing. Automatic host-side regex `PreToolUse` hook enforcement is provided separately by the full adapter installation (not bundled in this standalone skill).
 
 ## 2. Main Session Cache Hygiene
 
