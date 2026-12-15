@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/design/brand/goat-orcs-banner-1280x640.jpeg" alt="Banner goat-orcs — Orquestração inteligente de cota e agentes de IA" width="100%" />
+</p>
+
 # goat-orcs — Orquestração inteligente de cota e agentes de IA
 
 *(anteriormente Quota Router)*
