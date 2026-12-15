@@ -42,7 +42,7 @@ Never route or downgrade tasks involving any of the following domains to Lightwe
 - `crypto` (cryptography, hashing, signing, encryption, key management)
 - `payment` (payments, billing, checkout, financial transactions)
 
-Note: This standalone skill enforces security routing via prompt-level instructions—treat both isolated keywords (`auth`, `security`, `audit`, `crypto`, `payment`) and underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` as protected domains, and assign the **Heavy** tier explicitly for ambiguous or domain-specific phrasing. Automatic host-side regex `PreToolUse` hook enforcement is provided separately by the full adapter installation (not bundled in this standalone skill).
+Note: This standalone skill enforces security routing via prompt-level instructions—treat both isolated keywords (`auth`, `security`, `audit`, `crypto`, `payment`) and underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` as protected domains, and assign the **Heavy** tier explicitly for ambiguous or domain-specific phrasing. Automatic host-side regex `PreToolUse` hook protection (which prevents automatic downgrades of sensitive-domain subagent calls) is provided separately by the full adapter installation (not bundled in this standalone skill).
 
 ## 2. Main Session Cache Hygiene
 
