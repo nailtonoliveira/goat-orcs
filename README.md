@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/design/brand/goat-orcs-banner-1280x640.jpeg" alt="goat-orcs — Smart Quota & Multi-Agent Orchestrator banner" width="100%" />
+</p>
+
 # goat-orcs — Smart Quota & Multi-Agent Orchestrator
 
 *(formerly Quota Router)*

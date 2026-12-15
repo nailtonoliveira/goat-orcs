@@ -93,19 +93,17 @@ class TestReadmeCompliance(unittest.TestCase):
                 self.assertIn("SHA256SUMS", text)
 
     def test_rebrand_headings_version_changelog_and_badges(self) -> None:
-        self.assertTrue(
-            self.texts["README.md"].startswith(
-                "# goat-orcs — Smart Quota & Multi-Agent Orchestrator"
-            )
+        self.assertRegex(
+            self.texts["README.md"],
+            r"(?m)^# goat-orcs — Smart Quota & Multi-Agent Orchestrator$",
         )
         self.assertIn("formerly Quota Router", self.texts["README.md"])
         self.assertIn("v0.2.0", self.texts["README.md"])
         self.assertNotIn("for release v0.1.0", self.texts["README.md"])
 
-        self.assertTrue(
-            self.texts["README.pt-BR.md"].startswith(
-                "# goat-orcs — Orquestração inteligente de cota e agentes de IA"
-            )
+        self.assertRegex(
+            self.texts["README.pt-BR.md"],
+            r"(?m)^# goat-orcs — Orquestração inteligente de cota e agentes de IA$",
         )
         self.assertIn("anteriormente Quota Router", self.texts["README.pt-BR.md"])
         self.assertIn("v0.2.0", self.texts["README.pt-BR.md"])
