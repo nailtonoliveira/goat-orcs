@@ -1,9 +1,11 @@
 ---
-name: quota-router-lite
+name: goat-orcs-lite
 description: Route exploration and routine edits to lighter models, run local tests deterministically, and escalate to frontier models only on failure or high risk.
 ---
 
-# Quota Router Lite — Multi-Tier Agent Orchestration Skill
+# goat-orcs-lite — Multi-Tier Agent Orchestration Skill
+
+**goat-orcs · Smart Quota & Multi-Agent Orchestrator**
 
 Use this self-contained skill to reduce reliance on expensive frontier models during coding sessions by preserving prompt cache, delegating exploration and routine work to lighter models, verifying changes deterministically in a local shell, and escalating to heavy reasoning models only on concrete risk or failure triggers.
 
@@ -40,7 +42,7 @@ Never route or downgrade tasks involving any of the following domains to Lightwe
 - `crypto` (cryptography, hashing, signing, encryption, key management)
 - `payment` (payments, billing, checkout, financial transactions)
 
-Note: Automated keyword-based blocklist checks match isolated words on word boundaries (e.g., `auth`, `security`, `audit`, `crypto`, `payment`); underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` do not match automatically, so include an isolated keyword or assign the **Heavy** tier explicitly.
+Note: This standalone skill enforces security routing via prompt-level instructions—treat both isolated keywords (`auth`, `security`, `audit`, `crypto`, `payment`) and underscore-joined identifiers such as `payment_flow`, `auth_service`, or `security_audit` as protected domains, and assign the **Heavy** tier explicitly for ambiguous or domain-specific phrasing. Automatic host-side regex `PreToolUse` hook protection (which prevents automatic downgrades of sensitive-domain subagent calls) is provided separately by the full adapter installation (not bundled in this standalone skill).
 
 ## 2. Main Session Cache Hygiene
 

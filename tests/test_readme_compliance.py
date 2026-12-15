@@ -88,9 +88,76 @@ class TestReadmeCompliance(unittest.TestCase):
     def test_official_repo_vs_forks_and_release_checksums(self) -> None:
         for name, text in self.texts.items():
             with self.subTest(readme=name):
-                self.assertIn("nailtonoliveira/quota-router", text)
+                self.assertIn("nailtonoliveira/goat-orcs", text)
                 self.assertIn("VERSION", text)
                 self.assertIn("SHA256SUMS", text)
+
+    def test_rebrand_headings_version_changelog_and_badges(self) -> None:
+        self.assertTrue(
+            self.texts["README.md"].startswith(
+                "# goat-orcs — Smart Quota & Multi-Agent Orchestrator"
+            )
+        )
+        self.assertIn("formerly Quota Router", self.texts["README.md"])
+        self.assertIn("v0.2.0", self.texts["README.md"])
+        self.assertNotIn("for release v0.1.0", self.texts["README.md"])
+
+        self.assertTrue(
+            self.texts["README.pt-BR.md"].startswith(
+                "# goat-orcs — Orquestração inteligente de cota e agentes de IA"
+            )
+        )
+        self.assertIn("anteriormente Quota Router", self.texts["README.pt-BR.md"])
+        self.assertIn("v0.2.0", self.texts["README.pt-BR.md"])
+        self.assertNotIn("para a release v0.1.0", self.texts["README.pt-BR.md"])
+
+        version_text = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(version_text, "0.2.0")
+
+        changelog_text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## [0.2.0] -", changelog_text)
+        for token in (
+            "nailtonoliveira/goat-orcs",
+            "orcs_pipeline.py",
+            "GOAT_ORCS_TIERS_FILE",
+            "goat-orcs-lite",
+        ):
+            self.assertIn(token, changelog_text)
+
+    def test_no_forbidden_franchise_names_in_repo(self) -> None:
+        forbidden_terms = (
+            "World of " + "Warcraft",
+            "Bliz" + "zard",
+            "War" + "hammer",
+            "Tol" + "kien",
+        )
+        pattern = re.compile("|".join(re.escape(term) for term in forbidden_terms), re.IGNORECASE)
+        skip_dirs = {".git", "__pycache__"}
+        internal_docs_dirs = {
+            "adrs",
+            "design",
+            "handoffs",
+            "juridico",
+            "qa",
+            "seguranca",
+            "specs",
+        }
+
+        for path in REPO_ROOT.rglob("*"):
+            if not path.is_file() or any(part in skip_dirs for part in path.parts):
+                continue
+            rel_parts = path.relative_to(REPO_ROOT).parts
+            if len(rel_parts) >= 2 and rel_parts[0] == "docs" and rel_parts[1] in internal_docs_dirs:
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            match = pattern.search(content)
+            self.assertIsNone(
+                match,
+                f"Forbidden franchise term found in {path.relative_to(REPO_ROOT)}: {match.group(0) if match else ''}",
+            )
 
     def test_non_affiliation_mentions_required_vendors(self) -> None:
         vendors = ("Google", "Anthropic", "OpenAI", "OpenCode")

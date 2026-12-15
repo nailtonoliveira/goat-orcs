@@ -1,6 +1,6 @@
-# Contributing to Quota Router
+# Contributing to goat-orcs
 
-Thank you for your interest in contributing to **Quota Router**!
+Thank you for your interest in contributing to **goat-orcs**!
 
 ## Core Principles
 

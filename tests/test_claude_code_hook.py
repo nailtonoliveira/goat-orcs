@@ -1,10 +1,16 @@
 """Unit tests for the Claude Code PreToolUse subagent model-routing hook."""
 
+import importlib.util
+import io
 import json
+import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr
+from unittest.mock import patch
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOOK_PATH = (
@@ -22,14 +28,29 @@ STANDARD = TIERS["standard"]
 HEAVY = TIERS["heavy"]
 
 
-def run_hook(payload: dict) -> dict | None:
-    proc = subprocess.run(
+def _load_hook_module():
+    spec = importlib.util.spec_from_file_location("claude_code_hook", HOOK_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_hook_proc(
+    payload: dict, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         [sys.executable, str(HOOK_PATH)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
+        env=env,
         check=True,
     )
+
+
+def run_hook(payload: dict) -> dict | None:
+    proc = run_hook_proc(payload)
     return json.loads(proc.stdout) if proc.stdout.strip() else None
 
 
@@ -194,6 +215,91 @@ class TestClaudeCodeHook(unittest.TestCase):
             out_test_runner["hookSpecificOutput"]["updatedInput"]["model"],
             STANDARD,
         )
+
+    def test_tiers_env_var_contract_and_clean_json_stdout(self) -> None:
+        payload = {
+            "tool_name": "Agent",
+            "tool_input": {
+                "subagent_type": "Explore",
+                "description": "Find API routes",
+            },
+        }
+        base_env = os.environ.copy()
+        base_env.pop("GOAT_ORCS_TIERS_FILE", None)
+        base_env.pop("QUOTA_ROUTER_TIERS_FILE", None)
+        hook_mod = _load_hook_module()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            new_file = pathlib.Path(tmp) / "new_tiers.json"
+            legacy_file = pathlib.Path(tmp) / "legacy_tiers.json"
+            new_file.write_text(
+                json.dumps(
+                    {
+                        "claude-code": {
+                            "lightweight": "cc-new-lite",
+                            "standard": "cc-new-std",
+                            "heavy": "cc-new-heavy",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            legacy_file.write_text(
+                json.dumps(
+                    {
+                        "claude-code": {
+                            "lightweight": "cc-legacy-lite",
+                            "standard": "cc-legacy-std",
+                            "heavy": "cc-legacy-heavy",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            proc_new = run_hook_proc(payload, env={**base_env, "GOAT_ORCS_TIERS_FILE": str(new_file)})
+            self.assertEqual(proc_new.stderr, "")
+            self.assertEqual(
+                json.loads(proc_new.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
+                "cc-new-lite",
+            )
+
+            proc_legacy = run_hook_proc(
+                payload, env={**base_env, "QUOTA_ROUTER_TIERS_FILE": str(legacy_file)}
+            )
+            self.assertIn("QUOTA_ROUTER_TIERS_FILE is deprecated", proc_legacy.stderr)
+            self.assertIn("GOAT_ORCS_TIERS_FILE", proc_legacy.stderr)
+            self.assertEqual(
+                json.loads(proc_legacy.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
+                "cc-legacy-lite",
+            )
+
+            proc_both = run_hook_proc(
+                payload,
+                env={
+                    **base_env,
+                    "GOAT_ORCS_TIERS_FILE": str(new_file),
+                    "QUOTA_ROUTER_TIERS_FILE": str(legacy_file),
+                },
+            )
+            self.assertEqual(proc_both.stderr, "")
+            self.assertEqual(
+                json.loads(proc_both.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
+                "cc-new-lite",
+            )
+
+            missing_new = pathlib.Path(tmp) / "missing_new.json"
+            with patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(missing_new)}, clear=True):
+                with self.assertRaisesRegex(FileNotFoundError, "GOAT_ORCS_TIERS_FILE"):
+                    hook_mod.load_tiers("claude-code")
+
+            missing_legacy = pathlib.Path(tmp) / "missing_legacy.json"
+            with (
+                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(missing_legacy)}, clear=True),
+                redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "QUOTA_ROUTER_TIERS_FILE"):
+                    hook_mod.load_tiers("claude-code")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Security and command-execution unit tests for goat_pipeline.py (Issue #13 / SEC-01)."""
+"""Security and command-execution unit tests for orcs_pipeline.py (Issue #13 / SEC-01)."""
 
 import asyncio
 import importlib.util
@@ -14,40 +14,40 @@ PIPELINE_PATH = (
     / "adapters"
     / "antigravity"
     / "skills"
-    / "goat-router"
+    / "goat-orcs"
     / "scripts"
-    / "goat_pipeline.py"
+    / "orcs_pipeline.py"
 )
 
 
-def load_goat_pipeline():
-    spec = importlib.util.spec_from_file_location("goat_pipeline", PIPELINE_PATH)
+def load_orcs_pipeline():
+    spec = importlib.util.spec_from_file_location("orcs_pipeline", PIPELINE_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec is not None and spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
 
-goat_pipeline = load_goat_pipeline()
+orcs_pipeline = load_orcs_pipeline()
 
 
-class TestGoatPipelineImportAndValidation(unittest.TestCase):
+class TestOrcsPipelineImportAndValidation(unittest.TestCase):
     def test_import_does_not_execute_workflow(self) -> None:
-        self.assertTrue(callable(goat_pipeline.validate_suggested_test_cmd))
-        self.assertTrue(callable(goat_pipeline.resolve_test_cmd))
-        self.assertTrue(callable(goat_pipeline.run_shell))
-        self.assertTrue(callable(goat_pipeline.run_argv))
-        self.assertTrue(callable(goat_pipeline.collect_git_diff))
-        self.assertTrue(callable(goat_pipeline.run_pipeline))
+        self.assertTrue(callable(orcs_pipeline.validate_suggested_test_cmd))
+        self.assertTrue(callable(orcs_pipeline.resolve_test_cmd))
+        self.assertTrue(callable(orcs_pipeline.run_shell))
+        self.assertTrue(callable(orcs_pipeline.run_argv))
+        self.assertTrue(callable(orcs_pipeline.collect_git_diff))
+        self.assertTrue(callable(orcs_pipeline.run_pipeline))
 
     def test_suggested_test_cmd_blocked_by_default(self) -> None:
-        cmd, notice = goat_pipeline.resolve_test_cmd("", "pytest -q")
+        cmd, notice = orcs_pipeline.resolve_test_cmd("", "pytest -q")
         self.assertEqual(cmd, "")
         self.assertIsNotNone(notice)
         self.assertIn("allow_suggested_test_cmd", notice)
 
     def test_explicit_test_cmd_preferred_over_suggested(self) -> None:
-        cmd, notice = goat_pipeline.resolve_test_cmd(
+        cmd, notice = orcs_pipeline.resolve_test_cmd(
             "python3 -m unittest discover -s tests",
             "pytest -q",
             allow_suggested_test_cmd=True,
@@ -56,7 +56,7 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
         self.assertIsNone(notice)
 
     def test_non_boolean_truthy_string_does_not_enable_opt_in(self) -> None:
-        cmd, notice = goat_pipeline.resolve_test_cmd(
+        cmd, notice = orcs_pipeline.resolve_test_cmd(
             "",
             "pytest -q",
             allow_suggested_test_cmd="true",  # type: ignore[arg-type]
@@ -97,8 +97,8 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
         ]
         for raw, expected_argv in allowed_cases:
             with self.subTest(cmd=raw):
-                self.assertEqual(goat_pipeline.validate_suggested_test_cmd(raw), expected_argv)
-                resolved, notice = goat_pipeline.resolve_test_cmd(
+                self.assertEqual(orcs_pipeline.validate_suggested_test_cmd(raw), expected_argv)
+                resolved, notice = orcs_pipeline.resolve_test_cmd(
                     "", raw, allow_suggested_test_cmd=True
                 )
                 self.assertEqual(resolved, raw)
@@ -108,14 +108,14 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
         for legacy_cmd in ("vitest", "vitest watch", "python -m unittest"):
             with self.subTest(cmd=legacy_cmd):
                 with self.assertRaises(ValueError):
-                    goat_pipeline.validate_suggested_test_cmd(legacy_cmd)
-                resolved, notice = goat_pipeline.resolve_test_cmd(
+                    orcs_pipeline.validate_suggested_test_cmd(legacy_cmd)
+                resolved, notice = orcs_pipeline.resolve_test_cmd(
                     "", legacy_cmd, allow_suggested_test_cmd=True
                 )
                 self.assertEqual(resolved, "")
                 self.assertIsNotNone(notice)
 
-                explicit, explicit_notice = goat_pipeline.resolve_test_cmd(legacy_cmd)
+                explicit, explicit_notice = orcs_pipeline.resolve_test_cmd(legacy_cmd)
                 self.assertEqual(explicit, legacy_cmd)
                 self.assertIsNone(explicit_notice)
 
@@ -175,8 +175,8 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
         for bad_cmd in dangerous_cases:
             with self.subTest(cmd=bad_cmd):
                 with self.assertRaises(ValueError):
-                    goat_pipeline.validate_suggested_test_cmd(bad_cmd)
-                resolved, notice = goat_pipeline.resolve_test_cmd(
+                    orcs_pipeline.validate_suggested_test_cmd(bad_cmd)
+                resolved, notice = orcs_pipeline.resolve_test_cmd(
                     "", bad_cmd, allow_suggested_test_cmd=True
                 )
                 self.assertEqual(resolved, "")
@@ -204,8 +204,8 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
         for bad_cmd in malicious_cases:
             with self.subTest(cmd=bad_cmd):
                 with self.assertRaises(ValueError):
-                    goat_pipeline.validate_suggested_test_cmd(bad_cmd)
-                resolved, notice = goat_pipeline.resolve_test_cmd(
+                    orcs_pipeline.validate_suggested_test_cmd(bad_cmd)
+                resolved, notice = orcs_pipeline.resolve_test_cmd(
                     "", bad_cmd, allow_suggested_test_cmd=True
                 )
                 self.assertEqual(resolved, "")
@@ -214,7 +214,7 @@ class TestGoatPipelineImportAndValidation(unittest.TestCase):
 
 
 class TestRunShellAndArgv(unittest.TestCase):
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_shell_uses_shell_false_and_shlex_split(self, mock_run: MagicMock) -> None:
         mock_run.return_value = subprocess.CompletedProcess(
             args=["pytest", "-q", "tests/a b.py"],
@@ -222,14 +222,14 @@ class TestRunShellAndArgv(unittest.TestCase):
             stdout="ok\n",
             stderr="",
         )
-        rc, out = goat_pipeline.run_shell('pytest -q "tests/a b.py"')
+        rc, out = orcs_pipeline.run_shell('pytest -q "tests/a b.py"')
         self.assertEqual((rc, out), (0, "ok"))
         mock_run.assert_called_once()
         call_args, call_kwargs = mock_run.call_args
         self.assertEqual(call_args[0], ["pytest", "-q", "tests/a b.py"])
         self.assertFalse(call_kwargs["shell"])
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_argv_uses_shell_false(self, mock_run: MagicMock) -> None:
         mock_run.return_value = subprocess.CompletedProcess(
             args=["git", "diff"],
@@ -237,33 +237,33 @@ class TestRunShellAndArgv(unittest.TestCase):
             stdout="diff --git a/x b/x",
             stderr="",
         )
-        rc, out = goat_pipeline.run_argv(["git", "diff"], timeout=30, max_chars=12000)
+        rc, out = orcs_pipeline.run_argv(["git", "diff"], timeout=30, max_chars=12000)
         self.assertEqual(rc, 0)
         self.assertIn("diff --git", out)
         call_args, call_kwargs = mock_run.call_args
         self.assertEqual(call_args[0], ["git", "diff"])
         self.assertFalse(call_kwargs["shell"])
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_argv_timeout_returns_124(self, mock_run: MagicMock) -> None:
         mock_run.side_effect = subprocess.TimeoutExpired(cmd=["pytest"], timeout=5)
-        rc, out = goat_pipeline.run_argv(["pytest"], timeout=5)
+        rc, out = orcs_pipeline.run_argv(["pytest"], timeout=5)
         self.assertEqual(rc, 124)
         self.assertIn("timed out", out)
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_argv_file_not_found_handled_cleanly(self, mock_run: MagicMock) -> None:
         mock_run.side_effect = FileNotFoundError("No such file")
-        rc, out = goat_pipeline.run_argv(["nonexistent-bin"])
+        rc, out = orcs_pipeline.run_argv(["nonexistent-bin"])
         self.assertEqual(rc, 127)
         self.assertIn("Command not found", out)
 
     def test_run_shell_invalid_quoting_returns_error_cleanly(self) -> None:
-        rc, out = goat_pipeline.run_shell("pytest 'unclosed")
+        rc, out = orcs_pipeline.run_shell("pytest 'unclosed")
         self.assertEqual(rc, 2)
         self.assertIn("Invalid command syntax", out)
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_explicit_shell_operators_rejected_without_running_subprocess(
         self, mock_run: MagicMock
     ) -> None:
@@ -284,15 +284,15 @@ class TestRunShellAndArgv(unittest.TestCase):
         ]
         for bad_cmd in unsafe_cmds:
             with self.subTest(cmd=bad_cmd):
-                rc, out = goat_pipeline.run_shell(bad_cmd)
+                rc, out = orcs_pipeline.run_shell(bad_cmd)
                 self.assertNotEqual(rc, 0)
                 self.assertEqual(rc, 2)
                 self.assertIn("single command", out)
                 with self.assertRaises(ValueError):
-                    goat_pipeline.resolve_test_cmd(bad_cmd)
+                    orcs_pipeline.resolve_test_cmd(bad_cmd)
         mock_run.assert_not_called()
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_explicit_quoted_operators_remain_supported(self, mock_run: MagicMock) -> None:
         quoted_cases = [
             ('pytest -k "a and b"', ["pytest", "-k", "a and b"]),
@@ -306,11 +306,11 @@ class TestRunShellAndArgv(unittest.TestCase):
                 mock_run.return_value = subprocess.CompletedProcess(
                     args=expected_argv, returncode=0, stdout="ok", stderr=""
                 )
-                resolved, notice = goat_pipeline.resolve_test_cmd(cmd_str)
+                resolved, notice = orcs_pipeline.resolve_test_cmd(cmd_str)
                 self.assertEqual(resolved, cmd_str)
                 self.assertIsNone(notice)
 
-                rc, out = goat_pipeline.run_shell(cmd_str)
+                rc, out = orcs_pipeline.run_shell(cmd_str)
                 self.assertEqual((rc, out), (0, "ok"))
                 mock_run.assert_called_once()
                 self.assertEqual(mock_run.call_args.args[0], expected_argv)
@@ -365,7 +365,7 @@ def _make_stub_agent(
 
 
 class TestPipelineExecutionSecurity(unittest.TestCase):
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_pipeline_blocks_suggested_cmd_by_default_and_uses_argv_for_git_diff(
         self, mock_run: MagicMock
     ) -> None:
@@ -379,7 +379,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
         logs: list[str] = []
         with redirect_stdout(io.StringIO()):
             report = asyncio.run(
-                goat_pipeline.run_pipeline(
+                orcs_pipeline.run_pipeline(
                     workflow_args={"task": "Update foo"},
                     agent_fn=_make_stub_agent("pytest; rm -rf /"),
                     phase_fn=lambda _name: None,
@@ -406,7 +406,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
         for call in mock_run.call_args_list:
             self.assertFalse(call.kwargs["shell"])
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_pipeline_explicit_test_cmd_overrides_malicious_suggested_and_reviews_passed_tests(
         self, mock_run: MagicMock
     ) -> None:
@@ -422,7 +422,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
 
         with redirect_stdout(io.StringIO()):
             report = asyncio.run(
-                goat_pipeline.run_pipeline(
+                orcs_pipeline.run_pipeline(
                     workflow_args={
                         "task": "Update foo",
                         "test_cmd": "python3 -m unittest discover -s tests",
@@ -454,7 +454,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
         self.assertEqual(len(review_prompts), 1)
         self.assertIn("tests already passed in Phase 4", review_prompts[0])
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_pipeline_allowed_suggested_test_cmd_executes_when_opted_in(
         self, mock_run: MagicMock
     ) -> None:
@@ -467,7 +467,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
 
         with redirect_stdout(io.StringIO()):
             report = asyncio.run(
-                goat_pipeline.run_pipeline(
+                orcs_pipeline.run_pipeline(
                     workflow_args={
                         "task": "Update foo",
                         "allow_suggested_test_cmd": True,
@@ -492,7 +492,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
         for call in mock_run.call_args_list:
             self.assertFalse(call.kwargs["shell"])
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_pipeline_diff_review_notes_tests_skipped_when_no_test_cmd(
         self, mock_run: MagicMock
     ) -> None:
@@ -506,7 +506,7 @@ class TestPipelineExecutionSecurity(unittest.TestCase):
 
         with redirect_stdout(io.StringIO()):
             report = asyncio.run(
-                goat_pipeline.run_pipeline(
+                orcs_pipeline.run_pipeline(
                     workflow_args={"task": "Update foo"},
                     agent_fn=_make_stub_agent("pytest -q", captured_prompts=prompts),
                     phase_fn=lambda _name: None,
@@ -579,7 +579,7 @@ class TestSecretRedaction(unittest.TestCase):
             "Ran 12 tests in 0.04s\n"
             "disk_usage_summary = compute_task_description_here()\n"
         )
-        redacted = goat_pipeline.redact_secrets(raw)
+        redacted = orcs_pipeline.redact_secrets(raw)
 
         for secret in (
             self.FAKE_BEARER,
@@ -606,7 +606,7 @@ class TestSecretRedaction(unittest.TestCase):
         self.assertEqual(redacted.count("[REDACTED_PRIVATE_KEY]"), 2)
         self.assertIn("Ran 12 tests in 0.04s", redacted)
         self.assertIn("disk_usage_summary = compute_task_description_here()", redacted)
-        self.assertEqual(goat_pipeline.redact_secrets(""), "")
+        self.assertEqual(orcs_pipeline.redact_secrets(""), "")
 
     def _run_pipeline_with_secrets(
         self,
@@ -621,7 +621,7 @@ class TestSecretRedaction(unittest.TestCase):
         class StubWorker:
             async def __call__(self, prompt: str, schema: dict) -> dict:
                 worker_prompts.append(prompt)
-                if schema is goat_pipeline.PLAN_SCHEMA:
+                if schema is orcs_pipeline.PLAN_SCHEMA:
                     return {
                         "steps": ["step 1"],
                         "target_files": ["app.py"],
@@ -640,7 +640,7 @@ class TestSecretRedaction(unittest.TestCase):
                 return StubWorker()
 
             async def _run():
-                if schema is goat_pipeline.SEARCH_SCHEMA:
+                if schema is orcs_pipeline.SEARCH_SCHEMA:
                     return {
                         "files": ["app.py"],
                         "key_symbols": ["main"],
@@ -648,13 +648,13 @@ class TestSecretRedaction(unittest.TestCase):
                         "estimated_risk": "low",
                         "risk_reason": "small",
                     }
-                if schema is goat_pipeline.FIX_SCHEMA:
+                if schema is orcs_pipeline.FIX_SCHEMA:
                     return {
                         "root_cause": "fixed",
                         "changed_files": ["app.py"],
                         "fix_summary": "patched",
                     }
-                if schema is goat_pipeline.REVIEW_SCHEMA:
+                if schema is orcs_pipeline.REVIEW_SCHEMA:
                     return {"verdict": "ok", "findings": []}
                 raise AssertionError(f"Unexpected schema: {schema}")
 
@@ -675,11 +675,11 @@ class TestSecretRedaction(unittest.TestCase):
 
         stdout_buf = io.StringIO()
         with (
-            patch.object(goat_pipeline.subprocess, "run", side_effect=combined_subprocess_run),
+            patch.object(orcs_pipeline.subprocess, "run", side_effect=combined_subprocess_run),
             redirect_stdout(stdout_buf),
         ):
             report = asyncio.run(
-                goat_pipeline.run_pipeline(
+                orcs_pipeline.run_pipeline(
                     workflow_args={
                         "task": "Fix auth helper",
                         "test_cmd": "pytest -q",
@@ -753,7 +753,7 @@ class TestSecretRedaction(unittest.TestCase):
         pro_prompts = [
             c["prompt"]
             for c in agent_calls_esc
-            if c["kwargs"].get("schema") is goat_pipeline.FIX_SCHEMA
+            if c["kwargs"].get("schema") is orcs_pipeline.FIX_SCHEMA
         ]
         self.assertEqual(len(pro_prompts), 1)
 
@@ -786,7 +786,7 @@ class TestSecretRedaction(unittest.TestCase):
         review_prompts = [
             c["prompt"]
             for c in agent_calls_rev
-            if c["kwargs"].get("schema") is goat_pipeline.REVIEW_SCHEMA
+            if c["kwargs"].get("schema") is orcs_pipeline.REVIEW_SCHEMA
         ]
         self.assertEqual(len(review_prompts), 1)
 
@@ -813,7 +813,7 @@ class TestSecretRedaction(unittest.TestCase):
             f"upper=BEARER {self.FAKE_BEARER}\n"
             "word=subbearer NotAToken123\n"
         )
-        redacted = goat_pipeline.redact_secrets(raw)
+        redacted = orcs_pipeline.redact_secrets(raw)
 
         for token in slack_tokens:
             self.assertNotIn(token, redacted)
@@ -832,7 +832,7 @@ class TestSecretRedaction(unittest.TestCase):
         # slicing would drop the BEGIN line and leak the PEM body/footer.
         max_chars = len(pem_body) + len(pem_end_suffix) + len(tail_marker) + 12
 
-        truncated = goat_pipeline._truncate_output(long_stdout, "", max_chars)
+        truncated = orcs_pipeline._truncate_output(long_stdout, "", max_chars)
         self.assertNotIn(pem_body, truncated)
         self.assertNotIn(pem_end_suffix, truncated)
         self.assertIn("[REDACTED_PRIVATE_KEY]", truncated)
@@ -844,8 +844,8 @@ class TestSecretRedaction(unittest.TestCase):
             stdout=long_stdout,
             stderr="",
         )
-        with patch.object(goat_pipeline.subprocess, "run", return_value=proc):
-            rc, output_tail = goat_pipeline.run_argv(["pytest", "-q"], max_chars=max_chars)
+        with patch.object(orcs_pipeline.subprocess, "run", return_value=proc):
+            rc, output_tail = orcs_pipeline.run_argv(["pytest", "-q"], max_chars=max_chars)
 
         self.assertEqual(rc, 1)
         self.assertNotIn(pem_body, output_tail)

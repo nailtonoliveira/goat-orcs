@@ -1,8 +1,8 @@
-# Agensi Marketplace Listing — Quota Router Lite
+# Agensi Marketplace Listing — goat-orcs-lite
 
 ## Skill Name
 
-Quota Router Lite
+goat-orcs-lite
 
 ## Short Description
 
@@ -20,12 +20,12 @@ Agents & Orchestration
 
 ### What It Does
 
-Quota Router Lite is a self-contained orchestration skill that helps reduce unnecessary frontier-model usage during AI-assisted coding sessions. Instead of sending every search, edit, and retry loop to your heaviest reasoning model, it structures work around cognitive load, preserves prompt cache across planning and editing, and relies on deterministic local verification before escalating.
+goat-orcs-lite (**goat-orcs · Smart Quota & Multi-Agent Orchestrator**) is a self-contained orchestration skill that helps reduce unnecessary frontier-model usage during AI-assisted coding sessions. Instead of sending every search, edit, and retry loop to your heaviest reasoning model, it structures work around cognitive load, preserves prompt cache across planning and editing, and relies on deterministic local verification before escalating.
 
 ### How It Works
 
 1. **Three-Tier Model Routing:** Assigns tasks across **Lightweight** (read-only scanning, log triage, diff review), **Standard** (focused exploration, planning, routine single-module edits), and **Heavy** (complex architecture, concurrency, security-critical work, and failure recovery).
-2. **Security Blocklist:** Tasks whose descriptions contain isolated high-risk keywords (such as `auth`, `security`, `audit`, `crypto`, or `payment`) are protected from automatic downgrade and stay on the Heavy tier. Because matching uses word boundaries, underscore-joined identifiers (such as `payment_flow`, `auth_service`, or `security_audit`) do not trigger automatic protection—include an isolated keyword or select the Heavy tier explicitly.
+2. **Security Blocklist:** Prompt-level routing instructions keep tasks involving sensitive domains (such as `auth`, `security`, `audit`, `crypto`, or `payment`, including underscore-joined identifiers like `payment_flow`, `auth_service`, or `security_audit`) on the **Heavy** tier rather than downgrading them—and you can always select the Heavy tier explicitly for custom domain terminology. Automatic host-side regex `PreToolUse` hook protection (which prevents automatic downgrades of sensitive-domain subagent calls) is provided by the full adapter installation and is not bundled inside the standalone Agensi ZIP.
 3. **Cache Hygiene:** Keeps the main session focused on decisions and targeted edits, truncates noisy tool outputs, keeps the same Standard worker warm between planning and editing, and passes only compact failure context on escalation.
 4. **Five-Phase Pipeline (`Search -> Plan -> Edit -> Test -> Review`):** Separates read-only discovery from planning and editing, runs non-interactive local tests with zero LLM tokens, and escalates to the Heavy tier only when checks fail or risk is high.
 
@@ -37,11 +37,11 @@ Quota Router Lite is a self-contained orchestration skill that helps reduce unne
 
 ### Permissions & Zero-Telemetry Guarantee
 
-Quota Router Lite contains prompt-level workflow instructions only. It requires **zero network access**, collects **zero telemetry**, performs **no credential harvesting**, and executes **no destructive commands**. All verification runs locally in your workspace using explicit, non-interactive commands you approve.
+goat-orcs-lite contains prompt-level workflow instructions only. It requires **zero network access**, collects **zero telemetry**, performs **no credential harvesting**, and executes **no destructive commands**. All verification runs locally in your workspace using explicit, non-interactive commands you approve.
 
 ### Disclaimers & Marketplace Terms
 
-- **Non-Affiliation Disclaimer:** Quota Router Lite is an independent skill and is not affiliated with, endorsed by, or sponsored by Google, Anthropic, or OpenAI. Users are responsible for complying with the terms of service of their chosen AI model providers.
+- **Non-Affiliation Disclaimer:** goat-orcs-lite is an independent skill and is not affiliated with, endorsed by, or sponsored by Google, Anthropic, or OpenAI. Users are responsible for complying with the terms of service of their chosen AI model providers.
 - **Standard Terms:** This listing is governed exclusively by Agensi's standard marketplace terms and refund policy; no custom refund terms are offered.
 
 ---
@@ -49,5 +49,5 @@ Quota Router Lite contains prompt-level workflow instructions only. It requires 
 ## Creator Pre-Submission Note (Internal — Do Not Publish)
 
 - **Revenue Split:** Agensi applies a **70% creator / 30% Agensi** revenue split on paid listings (ensure payout verification via Stripe Connect or USDC is completed to avoid balance expiration).
-- **Name-Collision Check (Section 6.3b):** Before submitting, manually search the Agensi catalog to confirm no existing listing violates the **80% similarity rule** (check closely related names such as `pi-quota-router` or `goat-model-router`).
+- **Name-Collision Check (Section 6.3b):** Before submitting, manually search the Agensi catalog to confirm no existing listing violates the **80% similarity rule** (check closely related names such as `pi-orcs-router` or `goat-model-router`).
 - **Off-Platform Compliance (Section 6.3a):** Keep the published skill and listing completely self-contained with zero external URLs, zero repository or download links, and no custom refund terms.

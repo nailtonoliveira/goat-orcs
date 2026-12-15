@@ -1,5 +1,5 @@
 {
-  "name": "quota-router",
-  "displayName": "Quota Router (Senior + GOAT)",
+  "name": "goat-orcs",
+  "displayName": "goat-orcs · Smart Quota & Multi-Agent Orchestrator",
   "description": "Global Senior/GOAT Gemini orchestration: delegates research and triage to Flash/Flash-Lite, preserves prompt cache, and escalates to Pro only on failure."
 }

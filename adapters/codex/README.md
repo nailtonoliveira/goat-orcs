@@ -1,6 +1,6 @@
 # OpenAI Codex CLI Adapter
 
-Installs the Quota Router global instructions (`~/.codex/AGENTS.md`) and the portable `goat-router` skill (`~/.codex/skills/goat-router/SKILL.md`).
+Installs the goat-orcs global instructions (`~/.codex/AGENTS.md`) and the portable `goat-orcs` skill (`~/.codex/skills/goat-orcs/SKILL.md`).
 
 ## Quick Install
 
@@ -8,4 +8,4 @@ Installs the Quota Router global instructions (`~/.codex/AGENTS.md`) and the por
 ./install.sh --codex
 ```
 
-> **Note:** If you already have a `~/.codex/AGENTS.md`, `install.sh` appends the Quota Router section safely without overwriting your existing rules.
+> **Note:** If you already have a `~/.codex/AGENTS.md`, `install.sh` appends the goat-orcs section safely without overwriting your existing rules.

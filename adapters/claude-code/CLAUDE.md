@@ -1,4 +1,4 @@
-# Quota Router — Claude Code Policy
+# goat-orcs — Claude Code Policy
 
 Optimize Claude Code session quota and token spend by preserving prompt cache, offloading exploration to Haiku/Sonnet subagents, running tests deterministically via Bash, and escalating to Opus only on failure or high risk.
 
@@ -20,6 +20,6 @@ When spawning subagents via the `Agent` / `Task` tool, always specify `model` ex
 - Escalate to `opus` only on concrete triggers: repeated test/build failure on the same error, >6 files impacted, or security/concurrency-critical changes.
 - Pass only compact failure context on escalation (plan, `git diff`, exact failing error tail) — never raw full logs.
 
-## 4. Staged Multi-Step Tasks (`goat-router`)
-- For non-trivial multi-step coding tasks (`Search -> Plan -> Edit -> Test -> Escalate/Review`), load and follow the **`goat-router`** skill.
-- Skip `goat-router` for trivial 1–2 line edits or pure Q&A.
+## 4. Staged Multi-Step Tasks (`goat-orcs`)
+- For non-trivial multi-step coding tasks (`Search -> Plan -> Edit -> Test -> Escalate/Review`), load and follow the **`goat-orcs`** skill.
+- Skip `goat-orcs` for trivial 1–2 line edits or pure Q&A.

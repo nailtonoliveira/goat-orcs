@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic token & cost benchmark runner for Quota Router."""
+"""Deterministic token & cost benchmark runner for goat-orcs."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def is_security_sensitive_task(task: dict[str, Any]) -> bool:
 
 
 def route_task_phases(task: dict[str, Any]) -> dict[str, str]:
-    """Determine Quota Router tier per phase for a given task."""
+    """Determine goat-orcs tier per phase for a given task."""
     if is_security_sensitive_task(task):
         return {
             "search": "heavy",
@@ -99,7 +99,7 @@ def _task_triggers(task: dict[str, Any]) -> list[str]:
 
 
 def evaluate_task(task: dict[str, Any], pricing: dict[str, Any]) -> dict[str, Any]:
-    """Compute Baseline vs Quota Router metrics for a single benchmark task."""
+    """Compute Baseline vs goat-orcs metrics for a single benchmark task."""
     tiers_pricing = pricing["tiers"]
     heavy_pricing = tiers_pricing["heavy"]
     routing = route_task_phases(task)
@@ -132,7 +132,7 @@ def evaluate_task(task: dict[str, Any], pricing: dict[str, Any]) -> dict[str, An
         baseline_output += b_out
         baseline_cost += b_cost
 
-        # Quota Router runs test_triage deterministically with zero LLM tokens.
+        # goat-orcs runs test_triage deterministically with zero LLM tokens.
         qr_tier = routing[phase_name]
         if qr_tier == "deterministic":
             q_in = 0
@@ -156,9 +156,9 @@ def evaluate_task(task: dict[str, Any], pricing: dict[str, Any]) -> dict[str, An
             "baseline_tier": "heavy",
             "baseline_tokens": b_in + b_out,
             "baseline_cost_usd": round(b_cost, 6),
-            "quota_router_tier": qr_tier,
-            "quota_router_tokens": q_in + q_cached + q_out,
-            "quota_router_cost_usd": round(q_cost, 6),
+            "goat_orcs_tier": qr_tier,
+            "goat_orcs_tokens": q_in + q_cached + q_out,
+            "goat_orcs_cost_usd": round(q_cost, 6),
         }
 
     baseline_total_tokens = baseline_input + baseline_output
@@ -182,7 +182,7 @@ def evaluate_task(task: dict[str, Any], pricing: dict[str, Any]) -> dict[str, An
             "total_tokens": baseline_total_tokens,
             "cost_usd": round(baseline_cost, 6),
         },
-        "quota_router": {
+        "goat_orcs": {
             "input_tokens": qr_input,
             "cached_input_tokens": qr_cached_input,
             "output_tokens": qr_output,
@@ -207,8 +207,8 @@ def run_benchmark(
 
     baseline_tokens = sum(r["baseline"]["total_tokens"] for r in results)
     baseline_cost = sum(r["baseline"]["cost_usd"] for r in results)
-    qr_tokens = sum(r["quota_router"]["total_tokens"] for r in results)
-    qr_cost = sum(r["quota_router"]["cost_usd"] for r in results)
+    qr_tokens = sum(r["goat_orcs"]["total_tokens"] for r in results)
+    qr_cost = sum(r["goat_orcs"]["cost_usd"] for r in results)
 
     security_count = sum(1 for r in results if r["security_sensitive"])
     escalated_count = sum(1 for r in results if r["escalated"])
@@ -229,8 +229,8 @@ def run_benchmark(
         "summary": {
             "baseline_total_tokens": baseline_tokens,
             "baseline_total_cost_usd": round(baseline_cost, 6),
-            "quota_router_total_tokens": qr_tokens,
-            "quota_router_total_cost_usd": round(qr_cost, 6),
+            "goat_orcs_total_tokens": qr_tokens,
+            "goat_orcs_total_cost_usd": round(qr_cost, 6),
             "token_savings": baseline_tokens - qr_tokens,
             "token_savings_pct": round(_pct_savings(baseline_tokens, qr_tokens), 1),
             "cost_savings_usd": round(baseline_cost - qr_cost, 6),
@@ -242,7 +242,7 @@ def run_benchmark(
 
 def _chart_y_max(results: list[dict[str, Any]]) -> float:
     max_cost = max(
-        (max(r["baseline"]["cost_usd"], r["quota_router"]["cost_usd"]) for r in results),
+        (max(r["baseline"]["cost_usd"], r["goat_orcs"]["cost_usd"]) for r in results),
         default=0.1,
     )
     step = 0.05
@@ -257,7 +257,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 
     task_ids_json = ", ".join(f'"{t["id"]}"' for t in tasks)
     baseline_series = ", ".join(f'{t["baseline"]["cost_usd"]:.4f}' for t in tasks)
-    qr_series = ", ".join(f'{t["quota_router"]["cost_usd"]:.4f}' for t in tasks)
+    qr_series = ", ".join(f'{t["goat_orcs"]["cost_usd"]:.4f}' for t in tasks)
     y_max = _chart_y_max(tasks)
 
     telemetry_mode = report.get("telemetry_mode", "deterministic_modeled_simulation")
@@ -288,7 +288,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     )
 
     lines: list[str] = [
-        f"# Quota Router Benchmark Report (v{report['benchmark_version']}) — {mode_label}",
+        f"# goat-orcs Benchmark Report (v{report['benchmark_version']}) — {mode_label}",
         "",
         " · ".join(provenance_parts),
         "",
@@ -299,10 +299,10 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         "## Summary",
         "",
-        "| Metric | Baseline (All-Heavy) | Quota Router | Savings |",
+        "| Metric | Baseline (All-Heavy) | goat-orcs | Savings |",
         "| :--- | ---: | ---: | ---: |",
-        f"| **Total Tokens (N={report['task_count']})** | {summary['baseline_total_tokens']:,} | {summary['quota_router_total_tokens']:,} | {summary['token_savings']:,} ({summary['token_savings_pct']:.1f}%) |",
-        f"| **Estimated Cost (USD)** | ${summary['baseline_total_cost_usd']:.4f} | ${summary['quota_router_total_cost_usd']:.4f} | ${summary['cost_savings_usd']:.4f} ({summary['cost_savings_pct']:.1f}%) |",
+        f"| **Total Tokens (N={report['task_count']})** | {summary['baseline_total_tokens']:,} | {summary['goat_orcs_total_tokens']:,} | {summary['token_savings']:,} ({summary['token_savings_pct']:.1f}%) |",
+        f"| **Estimated Cost (USD)** | ${summary['baseline_total_cost_usd']:.4f} | ${summary['goat_orcs_total_cost_usd']:.4f} | ${summary['cost_savings_usd']:.4f} ({summary['cost_savings_pct']:.1f}%) |",
         "",
         f"- **Security-sensitive tasks ({report['security_sensitive_count']}/{report['task_count']}):** 100% of active LLM phases retained on Heavy tier (never downgraded).",
         f"- **Multi-file architecture tasks >6 files ({report['multifile_count']}/{report['task_count']}):** Planning (`plan`) escalated to Heavy tier while editing (`edit`) stayed on Standard tier (`Pro Plan + Flash Edit`).",
@@ -333,13 +333,13 @@ def render_markdown(report: dict[str, Any]) -> str:
             "### 2. Routing & Accounting Rules",
             "",
             "- **Baseline (Single-Tier Heavy):** Executes all five phases (`search`, `plan`, `edit`, `test_triage`, `review`) on the **Heavy** tier. Includes LLM test-loop overhead (`test_triage`) and bills `input + cached_input` at the uncached input rate (no cross-phase prompt-cache preservation).",
-            "- **Quota Router (3-Tier + Deterministic Verification):**",
+            "- **goat-orcs (3-Tier + Deterministic Verification):**",
             "  - **Phase 1 (`search`) & Phase 5 (`review`):** Routed to **Lightweight** tier.",
             "  - **Phase 2 (`plan`) & Phase 3 (`edit`):** Routed to **Standard** tier with prompt-cache preservation (`cached_input` billed at cached rate).",
             "  - **Phase 4 (`test_triage`):** Executed deterministically in the shell with **0 LLM tokens**.",
             "  - **Escalation & Security Blocklist:**",
             "    - `security_sensitive=True` (or matching `auth`/`crypto`/`payment`/`security`/`audit`): **all LLM phases stay on Heavy tier** (never downgraded).",
-            "    - `files_touched > 6`: `plan` escalates to **Heavy** tier while `edit` remains on **Standard** tier (matching `core/skills/goat-router/SKILL.md`: Pro Plan + Flash Edit).",
+            "    - `files_touched > 6`: `plan` escalates to **Heavy** tier while `edit` remains on **Standard** tier (matching `core/skills/goat-orcs/SKILL.md`: Pro Plan + Flash Edit).",
             "    - `escalated=True`: `review` (failure fix & review) escalates to **Heavy** tier.",
             "",
             "### 3. Reproducibility",
@@ -360,7 +360,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             "",
             "## Per-Task Comparison",
             "",
-            "| ID | Task | Category | Triggers | Active Tiers | Baseline Tokens | QR Tokens | Baseline Cost | QR Cost | Cost Savings |",
+            "| ID | Task | Category | Triggers | Active Tiers | Baseline Tokens | goat-orcs Tokens | Baseline Cost | goat-orcs Cost | Cost Savings |",
             "| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
@@ -370,8 +370,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         tiers_str = ", ".join(t["active_tiers"])
         lines.append(
             f"| {t['id']} | {t['title']} | {t['category']} | {triggers_str} | {tiers_str} | "
-            f"{t['baseline']['total_tokens']:,} | {t['quota_router']['total_tokens']:,} | "
-            f"${t['baseline']['cost_usd']:.4f} | ${t['quota_router']['cost_usd']:.4f} | "
+            f"{t['baseline']['total_tokens']:,} | {t['goat_orcs']['total_tokens']:,} | "
+            f"${t['baseline']['cost_usd']:.4f} | ${t['goat_orcs']['cost_usd']:.4f} | "
             f"{t['cost_savings_pct']:.1f}% |"
         )
 
@@ -380,11 +380,11 @@ def render_markdown(report: dict[str, Any]) -> str:
             "",
             "## Cost Comparison Chart",
             "",
-            "Series 1 (first bar per task): **Baseline (All-Heavy)** · Series 2 (second bar per task): **Quota Router**.",
+            "Series 1 (first bar per task): **Baseline (All-Heavy)** · Series 2 (second bar per task): **goat-orcs**.",
             "",
             "```mermaid",
             "xychart-beta",
-            '    title "Estimated Cost per Task: Baseline vs Quota Router (USD)"',
+            '    title "Estimated Cost per Task: Baseline vs goat-orcs (USD)"',
             f"    x-axis [{task_ids_json}]",
             f'    y-axis "Estimated Cost (USD)" 0 --> {y_max:.2f}',
             f"    bar [{baseline_series}]",
@@ -400,7 +400,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
-        description="Run the deterministic Quota Router token & cost benchmark."
+        description="Run the deterministic goat-orcs token & cost benchmark."
     )
     parser.add_argument(
         "--tasks",

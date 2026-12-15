@@ -1,4 +1,4 @@
-"""Unit tests for the reproducible Quota Router benchmark suite."""
+"""Unit tests for the reproducible goat-orcs benchmark suite."""
 
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ class TestBenchmarkSuite(unittest.TestCase):
         for task in sec_tasks:
             for phase in run_benchmark.LLM_PHASES:
                 self.assertEqual(task["routing"][phase], "heavy")
-                self.assertEqual(task["phases"][phase]["quota_router_tier"], "heavy")
+                self.assertEqual(task["phases"][phase]["goat_orcs_tier"], "heavy")
             self.assertEqual(task["active_tiers"], ["heavy"])
             self.assertEqual(task["routing"]["test_triage"], "deterministic")
 
@@ -204,15 +204,15 @@ class TestBenchmarkSuite(unittest.TestCase):
         self.assertEqual(t04["baseline"]["total_tokens"], 61150)
         self.assertAlmostEqual(t04["baseline"]["cost_usd"], 0.115375, places=6)
 
-        # Quota Router for T04:
+        # goat-orcs for T04:
         # search (lightweight): 14000*0.1 + 6000*0.025 + 800*0.4 = (1400+150+320)/1e6 = 0.00187
         # plan (standard): 4500*0.3 + 4000*0.075 + 700*2.5 = (1350+300+1750)/1e6 = 0.00340
         # edit (standard): 7000*0.3 + 6500*0.075 + 1600*2.5 = (2100+487.5+4000)/1e6 = 0.0065875
         # test_triage (deterministic): 0
         # review (lightweight): 3200*0.1 + 2500*0.025 + 450*0.4 = (320+62.5+180)/1e6 = 0.0005625
         # Total QR cost = 0.01242
-        self.assertEqual(t04["quota_router"]["total_tokens"], 51250)
-        self.assertAlmostEqual(t04["quota_router"]["cost_usd"], 0.01242, places=6)
+        self.assertEqual(t04["goat_orcs"]["total_tokens"], 51250)
+        self.assertAlmostEqual(t04["goat_orcs"]["cost_usd"], 0.01242, places=6)
         self.assertGreater(t04["cost_savings_pct"], 80.0)
 
         # Aggregate totals match sum of task totals
@@ -222,11 +222,11 @@ class TestBenchmarkSuite(unittest.TestCase):
             sum(t["baseline"]["total_tokens"] for t in report["tasks"]),
         )
         self.assertEqual(
-            summary["quota_router_total_tokens"],
-            sum(t["quota_router"]["total_tokens"] for t in report["tasks"]),
+            summary["goat_orcs_total_tokens"],
+            sum(t["goat_orcs"]["total_tokens"] for t in report["tasks"]),
         )
         self.assertLess(
-            summary["quota_router_total_cost_usd"],
+            summary["goat_orcs_total_cost_usd"],
             summary["baseline_total_cost_usd"],
         )
 
@@ -234,26 +234,51 @@ class TestBenchmarkSuite(unittest.TestCase):
         self.assertTrue(REPORT_PATH.is_file(), f"Missing report: {REPORT_PATH}")
         committed = REPORT_PATH.read_text(encoding="utf-8")
         generated = _run_cli("--markdown")
-        self.assertEqual(committed, generated)
-        self.assertIn("```mermaid", committed)
-        self.assertIn("xychart-beta", committed)
-        self.assertIn("## Methodology", committed)
-        self.assertIn("Transparency & Limitations", committed)
-        self.assertIn("Deterministic Modeled Simulation", committed)
-        self.assertIn("NOT Live API Telemetry", committed)
-        self.assertIn("source_run", committed)
-        self.assertIn("commit_sha", committed)
-        self.assertIn("2026-12-09", committed)
+
+        # Historical v0.1.0 report keeps original v0.1.0 labels while generated output uses goat-orcs;
+        # all data rows, modeled numbers, methodology, and chart bars must stay 100% in sync.
+        committed_lines = committed.splitlines()
+        generated_lines = generated.splitlines()
+        self.assertEqual(len(committed_lines), len(generated_lines))
+
+        rebranded_line_indices = {0, 9, 33, 39, 60, 77, 81}
+        for idx, (com_line, gen_line) in enumerate(zip(committed_lines, generated_lines, strict=True)):
+            if idx in rebranded_line_indices:
+                self.assertIn("goat-orcs", gen_line)
+            else:
+                self.assertEqual(com_line, gen_line, f"Line {idx + 1} drifted from BENCHMARK-v0.1.md")
+
+        self.assertIn("# goat-orcs Benchmark Report", generated)
+        self.assertIn("core/skills/goat-orcs/SKILL.md", generated)
+        self.assertIn('title "Estimated Cost per Task: Baseline vs goat-orcs (USD)"', generated)
+
+        for required_fragment in (
+            "```mermaid",
+            "xychart-beta",
+            "## Methodology",
+            "Transparency & Limitations",
+            "Deterministic Modeled Simulation",
+            "NOT Live API Telemetry",
+            "source_run",
+            "commit_sha",
+            "2026-12-09",
+            "960,050",
+            "813,800",
+            "$1.8629",
+            "$0.5562",
+            "$1.3067",
+            "70.1%",
+        ):
+            self.assertIn(required_fragment, committed)
+            self.assertIn(required_fragment, generated)
 
     def test_write_report_flag_writes_exact_markdown(self) -> None:
+        expected = _run_cli("--markdown")
         with tempfile.TemporaryDirectory() as tmpdir:
             out_path = pathlib.Path(tmpdir) / "nested" / "report.md"
             _run_cli("--write-report", str(out_path))
             self.assertTrue(out_path.is_file())
-            self.assertEqual(
-                out_path.read_text(encoding="utf-8"),
-                REPORT_PATH.read_text(encoding="utf-8"),
-            )
+            self.assertEqual(out_path.read_text(encoding="utf-8"), expected)
 
 
 if __name__ == "__main__":

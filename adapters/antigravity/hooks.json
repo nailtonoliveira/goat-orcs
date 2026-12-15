@@ -1,5 +1,5 @@
 {
-  "quota-router-subagent-model": {
+  "goat-orcs-subagent-model": {
     "enabled": true,
     "PreToolUse": [
       {

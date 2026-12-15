@@ -1,5 +1,5 @@
 ---
-name: goat-router
+name: goat-orcs
 description: >-
   Cost-optimized multi-stage coding workflow for Claude Code (Search -> Plan ->
   Edit -> Test -> Escalate/Review). Uses Haiku for read-only search and diff
@@ -7,7 +7,7 @@ description: >-
   escalates to Opus only on failure or high risk.
 ---
 
-# GOAT Router — Claude Code Staged Workflow
+# goat-orcs — Claude Code Staged Workflow
 
 Run a cost-optimized 5-phase coding pipeline instead of burning Opus/main-session quota on codebase exploration, routine edits, and test loops.
 

@@ -1,33 +1,35 @@
-# Quota Router (`goat-router`)
+# goat-orcs — Smart Quota & Multi-Agent Orchestrator
 
-[![CI](https://github.com/nailtonoliveira/quota-router/actions/workflows/ci.yml/badge.svg)](https://github.com/nailtonoliveira/quota-router/actions/workflows/ci.yml)
+*(formerly Quota Router)*
+
+[![CI](https://github.com/nailtonoliveira/goat-orcs/actions/workflows/ci.yml/badge.svg)](https://github.com/nailtonoliveira/goat-orcs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.1.0-green.svg)](https://github.com/nailtonoliveira/quota-router/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.0-green.svg)](https://github.com/nailtonoliveira/goat-orcs/releases)
 
 **English** | [Português (BR)](README.pt-BR.md)
 
-A **multi-CLI orchestration plugin, policy, and staged coding workflow** designed to reduce unnecessary frontier-model token burn and preserve prompt cache across AI coding agents — starting with full native support for **Google Antigravity (`agy`)** and ready-to-use adapters for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode**.
+A **multi-CLI orchestration plugin, policy, and staged coding workflow** designed to reduce unnecessary frontier-model token burn and preserve prompt cache across AI coding agents — starting with full native support for **Google Antigravity (`agy`)** and ready-to-use adapters for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode** (plus a standalone `goat-orcs-lite` skill for Agensi.io).
 
 ---
 
-## Why Quota Router?
+## Why goat-orcs?
 
 Single-tier orchestration wastes frontier-model quota (`Pro` / `Opus` / reasoning models) whenever every phase defaults to the heaviest model tier:
 1. **Unbounded exploration** — dumping massive `grep` results and raw file reads into the main session, bloating context and breaking prompt cache.
 2. **Routine single-module edits** — using the most expensive tier to implement straightforward changes.
 3. **LLM-driven test loops** — burning tokens just to run `pytest` / `npm test` and read passing logs.
 
-**Quota Router** addresses this with two layers:
+**goat-orcs** addresses this with two layers:
 - **Layer 1 — Policy + `PreToolUse` Hook:** Keeps main-session context clean and automatically routes lightweight subagents (exploration, scanning, log triage) to lighter/faster models while always respecting explicit frontier escalations and a security blocklist.
-- **Layer 2 — `goat-router` Staged Pipeline:** Orchestrates `Search -> Plan -> Edit -> Test -> Escalate/Review` using lighter models first, **cache pinning** across Plan + Edit, **zero-LLM deterministic test execution**, and **compact escalation** to a frontier model only when tests fail or risk is high.
+- **Layer 2 — `goat-orcs` Staged Pipeline:** Orchestrates `Search -> Plan -> Edit -> Test -> Escalate/Review` using lighter models first, **cache pinning** across Plan + Edit, **zero-LLM deterministic test execution**, and **compact escalation** to a frontier model only when tests fail or risk is high.
 
 ---
 
 ## Benchmark (Modeled, N=12)
 
-To avoid unverified claims, Quota Router includes a reproducible **N=12 deterministic modeled benchmark** in [docs/benchmarks/BENCHMARK-v0.1.md](docs/benchmarks/BENCHMARK-v0.1.md) (generated from versioned task profiles and dated reference pricing):
+To avoid unverified claims, `goat-orcs` includes a reproducible **N=12 deterministic modeled benchmark** in [docs/benchmarks/BENCHMARK-v0.1.md](docs/benchmarks/BENCHMARK-v0.1.md) (generated from versioned task profiles and dated reference pricing):
 
-| Metric | Baseline (All-Heavy) | Quota Router | Modeled Reduction |
+| Metric | Baseline (All-Heavy) | goat-orcs | Modeled Reduction |
 | :--- | ---: | ---: | ---: |
 | **Total Tokens (N=12)** | 960,050 | 813,800 | 146,250 (15.2%) |
 | **Estimated Cost (USD)** | $1.8629 | $0.5562 | $1.3067 (70.1%) |
@@ -42,7 +44,7 @@ python3 benchmarks/run_benchmark.py --markdown
 
 ---
 
-## Architecture (`goat-router` Pipeline)
+## Architecture (`goat-orcs` Pipeline)
 
 ```mermaid
 flowchart LR
@@ -61,14 +63,14 @@ flowchart LR
 
 ## Supported CLIs
 
-| CLI | Policy Rules | `goat-router` Skill | `PreToolUse` Model Hook | Automated Pipeline | Status |
+| CLI | Policy Rules | `goat-orcs` Skill | `PreToolUse` Model Hook | Automated Pipeline | Status |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Google Antigravity (`agy`)** | `rules/AGENTS.md` | Native (`run_workflow`) | `enforce_subagent_model.py` | `goat_pipeline.py` | Full native |
+| **Google Antigravity (`agy`)** | `rules/AGENTS.md` | Native (`run_workflow`) | `enforce_subagent_model.py` | `orcs_pipeline.py` | Full native |
 | **Claude Code** | `CLAUDE.md` | Native (`Agent` + `Bash`) | `enforce_subagent_model.py` | Skill-guided | Ready |
 | **OpenAI Codex CLI** | `AGENTS.md` | Portable `SKILL.md` | — | Skill-guided | Starter |
 | **OpenCode** | `AGENTS.md` | Portable `SKILL.md` | — | Skill-guided | Starter |
 
-Contributions for additional CLIs (Cursor, Windsurf, Aider, Cline, Gemini CLI, etc.) are welcome — see [docs/architecture.md](docs/architecture.md).
+Model tier mappings are centralized in `core/tiers.json` and can be overridden with `GOAT_ORCS_TIERS_FILE=/path/to/tiers.json`. Contributions for additional CLIs (Cursor, Windsurf, Aider, Cline, Gemini CLI, etc.) are welcome — see [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -78,8 +80,8 @@ Contributions for additional CLIs (Cursor, Windsurf, Aider, Cline, Gemini CLI, e
 
 ```bash
 # 1. Clone and preview changes without touching any files
-git clone https://github.com/nailtonoliveira/quota-router.git
-cd quota-router
+git clone https://github.com/nailtonoliveira/goat-orcs.git
+cd goat-orcs
 chmod +x install.sh
 ./install.sh --all --dry-run
 
@@ -96,6 +98,8 @@ python3 -m unittest discover -s tests -v
 ./install.sh --uninstall --all
 ```
 
+> **Upgrading from v0.1.0:** Running `./install.sh --all` (or your target adapter flag) automatically backs up and migrates legacy v0.1.0 installations, paths, and policy markers to `goat-orcs`.
+
 > **Backups & Reversibility:** Before overwriting an existing target or appending a managed policy block, `install.sh` creates a `.bak` backup alongside the target. Running `./install.sh --uninstall --all` (or specifying a target flag such as `--antigravity`, `--claude-code`, `--codex`, or `--opencode`) removes installed artifacts, strips managed policy blocks, and restores any `.bak` backups automatically.
 
 > **Note for Claude Code:** After running `./install.sh --claude-code`, wire the optional `PreToolUse` hook in `~/.claude/settings.json` as shown in [adapters/claude-code/README.md](adapters/claude-code/README.md).
@@ -108,45 +112,43 @@ Example terminal walkthrough of the full `install -> check -> uninstall` lifecyc
 
 ```text
 $ ./install.sh --all --dry-run
-[dry-run] mkdir -p ~/.gemini/config/plugins/quota-router/rules ...
-[dry-run] write VERSION (0.1.0) -> ~/.gemini/config/plugins/quota-router/VERSION
+[dry-run] mkdir -p ~/.gemini/config/plugins/goat-orcs/rules ...
+[dry-run] write VERSION (0.2.0) -> ~/.gemini/config/plugins/goat-orcs/VERSION
 ...
 
 $ ./install.sh --all
-Installing Antigravity plugin -> ~/.gemini/config/plugins/quota-router
-  ✓ Antigravity plugin installed (v0.1.0).
+Installing Antigravity plugin -> ~/.gemini/config/plugins/goat-orcs
+  ✓ Antigravity plugin installed (v0.2.0).
 Installing Claude Code adapter -> ~/.claude
-  ✓ Claude Code skill, hook, and CLAUDE.md policy installed (v0.1.0).
+  ✓ Claude Code skill, hook, and CLAUDE.md policy installed (v0.2.0).
 Installing Codex CLI adapter -> ~/.codex
-  ✓ Codex CLI skill and AGENTS.md policy installed (v0.1.0).
+  ✓ Codex CLI skill and AGENTS.md policy installed (v0.2.0).
 Installing OpenCode adapter -> ~/.config/opencode
-  ✓ OpenCode skill and AGENTS.md policy installed (v0.1.0).
+  ✓ OpenCode skill and AGENTS.md policy installed (v0.2.0).
 
 $ ./install.sh --check
-Checking Quota Router installation (expected version: 0.1.0)...
-  ✓ antigravity: installed (version 0.1.0)
-  ✓ claude-code: installed (version 0.1.0)
-  ✓ codex: installed (version 0.1.0)
-  ✓ opencode: installed (version 0.1.0)
+Checking goat-orcs installation (expected version: 0.2.0)...
+  ✓ antigravity: installed (version 0.2.0)
+  ✓ claude-code: installed (version 0.2.0)
+  ✓ codex: installed (version 0.2.0)
+  ✓ opencode: installed (version 0.2.0)
 
 $ ./install.sh --uninstall --all
-Uninstalling Antigravity plugin -> ~/.gemini/config/plugins/quota-router
+Uninstalling Antigravity plugin -> ~/.gemini/config/plugins/goat-orcs
   ✓ Antigravity plugin uninstalled.
 ...
 ```
 
-> *Demo recording placeholder: an asciinema cast / GIF walkthrough of this flow will be linked here for release v0.1.0.*
-
 ---
 
-## Example Usage (`goat-router`)
+## Example Usage (`goat-orcs`)
 
-In **Antigravity (`agy`)**, simply ask the agent to run a multi-step task (or explicitly mention `goat-router`). The agent invokes `run_workflow` with `goat_pipeline.py`:
+In **Antigravity (`agy`)**, simply ask the agent to run a multi-step task (or explicitly mention `goat-orcs`). The agent invokes `run_workflow` with `orcs_pipeline.py`:
 
 ```json
 {
-  "ScriptPath": "~/.gemini/config/plugins/quota-router/skills/goat-router/scripts/goat_pipeline.py",
-  "Description": "GOAT pipeline: add rate limiter middleware",
+  "ScriptPath": "~/.gemini/config/plugins/goat-orcs/skills/goat-orcs/scripts/orcs_pipeline.py",
+  "Description": "goat-orcs pipeline: add rate limiter middleware",
   "Args": {
     "task": "Add token-bucket rate limiting middleware to src/api/server.py and unit tests.",
     "test_cmd": "pytest tests/test_rate_limit.py -q",
@@ -166,7 +168,7 @@ In **Antigravity (`agy`)**, simply ask the agent to run a multi-step task (or ex
 
 ### `test_cmd` Single-Command Restriction & Subdirectory Tests
 
-By design (SEC-01 command-injection hardening), `goat_pipeline.py` parses `test_cmd` with `shlex.split` and executes a **single command** with `shell=False`. Shell operators and metacharacters (`&&`, `||`, `;`, `|`, `>`, `<`, `>>`, `<<`, `&`, `` ` ``, `$(`) are rejected before execution.
+By design (SEC-01 command-injection hardening), `orcs_pipeline.py` parses `test_cmd` with `shlex.split` and executes a **single command** with `shell=False`. Shell operators and metacharacters (`&&`, `||`, `;`, `|`, `>`, `<`, `>>`, `<<`, `&`, `` ` ``, `$(`) are rejected before execution.
 
 - **What fails now:** Chained shell commands such as `cd subproject && npx vitest run` fail validation with `Unsupported shell operator '&&' in test_cmd`.
 - **How to run tests in a subdirectory today:**
@@ -175,18 +177,18 @@ By design (SEC-01 command-injection hardening), `goat_pipeline.py` parses `test_
     - `pytest subproject/tests -q`
     - `python3 -m unittest discover -s subproject/tests`
   - Or set the workflow working directory (`Cwd` on `run_workflow`) to the subproject root (or wrap multi-step setups in an explicit script such as `./scripts/run_tests.sh`).
-- **Roadmap:** A dedicated `test_cwd` parameter is being evaluated for `v0.2.0`.
+- **Roadmap:** A dedicated `test_cwd` parameter is being evaluated for a future release.
 
-In **Claude Code / Codex / OpenCode**, invoke the `goat-router` skill with your task and test command; the agent follows the same 5-phase model-tiered workflow.
+In **Claude Code / Codex / OpenCode**, invoke the `goat-orcs` skill with your task and test command; the agent follows the same 5-phase model-tiered workflow.
 
 ---
 
 ## When NOT to Use
 
-Do **not** route a task through the multi-stage `goat-router` pipeline when:
+Do **not** route a task through the multi-stage `goat-orcs` pipeline when:
 - **Trivial 1–2 line edits:** A direct single-turn edit is faster and cheaper than spawning multiple pipeline phases.
 - **Pure Q&A or read-only explanation:** No file changes or test runs are needed.
-- **Security-sensitive changes (`auth`, `crypto`, `payment`, `security`, `audit`):** Do **not** run these through `goat-router` — `goat_pipeline.py` does not enforce a security blocklist and still runs Search on `flash_lite` and Edit on `flash` (only the `PreToolUse` subagent hooks enforce the security blocklist). Run security-critical changes directly on the heavy/frontier tier instead.
+- **Security-sensitive changes (`auth`, `crypto`, `payment`, `security`, `audit`):** Do **not** run these through `goat-orcs` — `orcs_pipeline.py` does not enforce a security blocklist and still runs Search on `flash_lite` and Edit on `flash` (only the `PreToolUse` subagent hooks enforce the security blocklist). Run security-critical changes directly on the heavy/frontier tier instead.
 - **Tasks without automated verification:** If no test, lint, typecheck, or build command can validate the result, Phase 4 cannot verify correctness deterministically.
 
 ---
@@ -194,11 +196,13 @@ Do **not** route a task through the multi-stage `goat-router` pipeline when:
 ## Repository Structure
 
 ```text
-quota-router/
+goat-orcs/
 ├── core/                         # CLI-agnostic policy & portable Agent Skills spec
 │   ├── AGENTS.md
-│   └── skills/goat-router/SKILL.md
+│   ├── tiers.json
+│   └── skills/goat-orcs/SKILL.md
 ├── adapters/
+│   ├── agensi/goat-orcs-lite/    # Standalone Agensi.io skill package (zero external URLs)
 │   ├── antigravity/              # Full native Antigravity plugin (hooks + rules + run_workflow)
 │   ├── claude-code/              # Claude Code CLAUDE.md + skill + PreToolUse hook
 │   ├── codex/                    # OpenAI Codex CLI starter adapter
@@ -220,7 +224,7 @@ python3 -m unittest discover -s tests -v
 
 ## Official Repository vs. Forks
 
-- **Canonical Repository:** The official source for Quota Router is [`nailtonoliveira/quota-router`](https://github.com/nailtonoliveira/quota-router).
+- **Canonical Repository:** The official source for `goat-orcs` is [`nailtonoliveira/goat-orcs`](https://github.com/nailtonoliveira/goat-orcs).
 - **MIT License & Forks:** Forks and adaptations are welcome under the [MIT License](LICENSE). Third-party forks are independent and should not represent themselves as official upstream releases.
 - **Release Integrity:** Official releases include a `VERSION` file and `SHA256SUMS` checksums so you can verify artifact integrity before installation.
 - **Trademarks & Attribution:** See [TRADEMARK.md](TRADEMARK.md) for fork naming/logo guidelines, official release provenance details, and non-affiliation notices.
@@ -229,10 +233,10 @@ python3 -m unittest discover -s tests -v
 
 ## Legal & Disclaimers
 
-- **Non-Affiliation Notice:** Quota Router is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by** **Google** (Antigravity / Gemini), **Anthropic** (Claude / Claude Code), **OpenAI** (Codex), or **OpenCode**. All product names, logos, and trademarks belong to their respective owners and are used solely to identify compatibility.
+- **Non-Affiliation Notice:** `goat-orcs` is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by** **Google** (Antigravity / Gemini), **Anthropic** (Claude / Claude Code), **OpenAI** (Codex), or **OpenCode**. All product names, logos, and trademarks belong to their respective owners and are used solely to identify compatibility.
 - **As-Is Warranty Disclaimer:** This software is provided **"AS IS"**, without warranty of any kind, express or implied, under the [MIT License](LICENSE).
-- **User Responsibility & Provider Terms of Service:** You are solely responsible for reviewing commands executed locally and for complying with your AI provider's **Terms of Service**, usage limits, rate limits, and billing policies. Quota Router is a local routing and workflow tool — it does not bypass provider limits or automate account cycling.
-- **Privacy & Network Behavior:** Quota Router performs **zero telemetry** and **zero external network calls**; all hooks, scripts, and installer operations run locally.
+- **User Responsibility & Provider Terms of Service:** You are solely responsible for reviewing commands executed locally and for complying with your AI provider's **Terms of Service**, usage limits, rate limits, and billing policies. `goat-orcs` is a local routing and workflow tool — it does not bypass provider limits or automate account cycling.
+- **Privacy & Network Behavior:** `goat-orcs` performs **zero telemetry** and **zero external network calls**; all hooks, scripts, and installer operations run locally.
 
 ---
 

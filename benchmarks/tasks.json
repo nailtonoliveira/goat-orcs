@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "description": "Versioned benchmark suite of N=12 realistic software-engineering task profiles for comparing Baseline (single heavy tier) vs Quota Router (3-tier routing, zero-LLM deterministic tests, prompt-cache preservation).",
+  "description": "Versioned benchmark suite of N=12 realistic software-engineering task profiles for comparing Baseline (single heavy tier) vs goat-orcs (3-tier routing, zero-LLM deterministic tests, prompt-cache preservation).",
   "telemetry_mode": "deterministic_modeled_simulation",
   "source_run": null,
   "commit_sha": null,

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Changed
+- **Rebrand to `goat-orcs` (`#51`):** Renamed the project, canonical repository (`github.com/nailtonoliveira/goat-orcs`), orchestration skill (`goat-orcs`), Antigravity pipeline script (`orcs_pipeline.py`), Agensi skill (`goat-orcs-lite`), installer paths, policy markers, and release artifacts from `Quota Router` / `quota-router` / `goat-router` to `goat-orcs`.
+- **Environment Variable:** Switched custom tiers configuration override from `QUOTA_ROUTER_TIERS_FILE` to `GOAT_ORCS_TIERS_FILE`. `QUOTA_ROUTER_TIERS_FILE` remains supported as a deprecated fallback with a stderr warning until `v0.3.0`.
+- **Installer Migration (`v0.1.0` -> `v0.2.0`):** `./install.sh` automatically detects legacy `v0.1.0` directories and `<!-- quota-router:start -->` / `<!-- quota-router:end -->` policy blocks, creates `.bak` backups, migrates to `goat-orcs` paths and markers, and warns in `--check` if legacy installations remain.
+- **Release Packaging:** Added `TRADEMARK.md` to release archives and updated release asset names to `goat-orcs-v{version}.tar.gz`, `goat-orcs-v{version}.zip`, and `goat-orcs-lite-agensi-v{version}.zip`.
+
+### Migration Guide (Before -> After)
+
+| Item | Before (`v0.1.0`) | After (`v0.2.0`) |
+| :--- | :--- | :--- |
+| **Repository / Package** | `nailtonoliveira/quota-router` | `nailtonoliveira/goat-orcs` |
+| **Skill Name** | `goat-router` | `goat-orcs` |
+| **Pipeline Script** | `goat_pipeline.py` | `orcs_pipeline.py` |
+| **Agensi Skill** | `adapters/agensi/quota-router-lite/SKILL.md` | `adapters/agensi/goat-orcs-lite/SKILL.md` |
+| **Tiers Env Var** | `QUOTA_ROUTER_TIERS_FILE` | `GOAT_ORCS_TIERS_FILE` (deprecated fallback until `v0.3.0`) |
+| **Antigravity Install Path** | `~/.gemini/config/plugins/quota-router` | `~/.gemini/config/plugins/goat-orcs` |
+| **CLI Skill Install Paths** | `~/.claude/skills/goat-router`, `~/.codex/skills/goat-router`, `~/.config/opencode/skills/goat-router` | `~/.claude/skills/goat-orcs`, `~/.codex/skills/goat-orcs`, `~/.config/opencode/skills/goat-orcs` |
+| **Managed Policy Markers** | `<!-- quota-router:start -->` / `<!-- quota-router:end -->` | `<!-- goat-orcs:start -->` / `<!-- goat-orcs:end -->` |
+| **Release Artifacts** | `quota-router-v{version}.{tar.gz,zip}`, `quota-router-lite-agensi-v{version}.zip` | `goat-orcs-v{version}.{tar.gz,zip}`, `goat-orcs-lite-agensi-v{version}.zip` |
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

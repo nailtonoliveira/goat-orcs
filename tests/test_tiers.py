@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -24,21 +24,21 @@ ANTIGRAVITY_HOOK_PATH = (
 CLAUDE_CODE_HOOK_PATH = (
     REPO_ROOT / "adapters" / "claude-code" / "hooks" / "enforce_subagent_model.py"
 )
-GOAT_PIPELINE_PATH = (
+ORCS_PIPELINE_PATH = (
     REPO_ROOT
     / "adapters"
     / "antigravity"
     / "skills"
-    / "goat-router"
+    / "goat-orcs"
     / "scripts"
-    / "goat_pipeline.py"
+    / "orcs_pipeline.py"
 )
 INSTALL_SH_PATH = REPO_ROOT / "install.sh"
 
 RUNTIME_SCRIPTS = (
     ANTIGRAVITY_HOOK_PATH,
     CLAUDE_CODE_HOOK_PATH,
-    GOAT_PIPELINE_PATH,
+    ORCS_PIPELINE_PATH,
 )
 EXPECTED_CLIS = ("antigravity", "claude-code", "codex", "opencode")
 EXPECTED_TIERS = ("lightweight", "standard", "heavy")
@@ -127,19 +127,20 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
             root = pathlib.Path(tmp)
 
             # Antigravity installed plugin layout: tiers.json at plugin root
-            agy_dir = root / "plugins" / "quota-router"
+            agy_dir = root / "plugins" / "goat-orcs"
             agy_scripts = agy_dir / "scripts"
-            agy_pipeline_dir = agy_dir / "skills" / "goat-router" / "scripts"
+            agy_pipeline_dir = agy_dir / "skills" / "goat-orcs" / "scripts"
             agy_scripts.mkdir(parents=True)
             agy_pipeline_dir.mkdir(parents=True)
 
             custom = _write_custom_tiers(agy_dir / "tiers.json")
             agy_hook = agy_scripts / "enforce_subagent_model.py"
-            agy_pipeline = agy_pipeline_dir / "goat_pipeline.py"
+            agy_pipeline = agy_pipeline_dir / "orcs_pipeline.py"
             shutil.copy2(ANTIGRAVITY_HOOK_PATH, agy_hook)
-            shutil.copy2(GOAT_PIPELINE_PATH, agy_pipeline)
+            shutil.copy2(ORCS_PIPELINE_PATH, agy_pipeline)
 
             env = os.environ.copy()
+            env.pop("GOAT_ORCS_TIERS_FILE", None)
             env.pop("QUOTA_ROUTER_TIERS_FILE", None)
 
             proc_agy = subprocess.run(
@@ -166,7 +167,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 {"Model": custom["antigravity"]["standard"]},
             )
 
-            loaded_pipeline = _load_module("installed_goat_pipeline", agy_pipeline)
+            loaded_pipeline = _load_module("installed_orcs_pipeline", agy_pipeline)
             with patch.dict(os.environ, env, clear=True):
                 self.assertEqual(
                     loaded_pipeline.load_tiers("antigravity"),
@@ -205,9 +206,12 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tiers_file = pathlib.Path(tmp) / "custom_tiers.json"
             custom = _write_custom_tiers(tiers_file)
-            env = {**os.environ, "QUOTA_ROUTER_TIERS_FILE": str(tiers_file)}
+            base_env = os.environ.copy()
+            base_env.pop("GOAT_ORCS_TIERS_FILE", None)
+            base_env.pop("QUOTA_ROUTER_TIERS_FILE", None)
+            env = {**base_env, "GOAT_ORCS_TIERS_FILE": str(tiers_file)}
 
-            # Routes lightweight and standard via override
+            # Routes lightweight and standard via GOAT_ORCS_TIERS_FILE silently
             proc_lite = subprocess.run(
                 [sys.executable, str(ANTIGRAVITY_HOOK_PATH)],
                 input=json.dumps(
@@ -226,10 +230,13 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 env=env,
                 check=True,
             )
+            self.assertEqual(proc_lite.stderr, "")
+            lite_out = json.loads(proc_lite.stdout)
             self.assertEqual(
-                json.loads(proc_lite.stdout)["overwrite"],
+                lite_out["overwrite"],
                 {"Model": custom["antigravity"]["lightweight"]},
             )
+            self.assertTrue(lite_out["reason"].startswith("goat-orcs:"))
 
             # Respects explicit custom heavy model
             proc_heavy = subprocess.run(
@@ -251,10 +258,73 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 env=env,
                 check=True,
             )
+            self.assertEqual(proc_heavy.stderr, "")
             self.assertEqual(json.loads(proc_heavy.stdout), {"decision": "allow"})
 
-            # Fails open when override file is missing
-            bad_env = {**os.environ, "QUOTA_ROUTER_TIERS_FILE": str(pathlib.Path(tmp) / "missing.json")}
+            # Legacy QUOTA_ROUTER_TIERS_FILE fallback emits stderr warning and clean JSON stdout
+            legacy_tiers = pathlib.Path(tmp) / "legacy_tiers.json"
+            legacy_custom = _write_custom_tiers(legacy_tiers)
+            legacy_custom["antigravity"]["lightweight"] = "legacy-agy-lite"
+            legacy_tiers.write_text(json.dumps(legacy_custom, indent=2), encoding="utf-8")
+            legacy_env = {**base_env, "QUOTA_ROUTER_TIERS_FILE": str(legacy_tiers)}
+            proc_legacy = subprocess.run(
+                [sys.executable, str(ANTIGRAVITY_HOOK_PATH)],
+                input=json.dumps(
+                    {
+                        "toolCall": {
+                            "name": "invoke_subagent",
+                            "args": {
+                                "TypeName": "research",
+                                "Role": "Symbol Scanner",
+                            },
+                        }
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                env=legacy_env,
+                check=True,
+            )
+            self.assertIn("QUOTA_ROUTER_TIERS_FILE is deprecated", proc_legacy.stderr)
+            self.assertIn("GOAT_ORCS_TIERS_FILE", proc_legacy.stderr)
+            self.assertEqual(
+                json.loads(proc_legacy.stdout)["overwrite"],
+                {"Model": "legacy-agy-lite"},
+            )
+
+            # Precedence: when both are set, GOAT_ORCS_TIERS_FILE wins silently
+            both_env = {
+                **base_env,
+                "GOAT_ORCS_TIERS_FILE": str(tiers_file),
+                "QUOTA_ROUTER_TIERS_FILE": str(legacy_tiers),
+            }
+            proc_both = subprocess.run(
+                [sys.executable, str(ANTIGRAVITY_HOOK_PATH)],
+                input=json.dumps(
+                    {
+                        "toolCall": {
+                            "name": "invoke_subagent",
+                            "args": {
+                                "TypeName": "research",
+                                "Role": "Symbol Scanner",
+                            },
+                        }
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                env=both_env,
+                check=True,
+            )
+            self.assertEqual(proc_both.stderr, "")
+            self.assertEqual(
+                json.loads(proc_both.stdout)["overwrite"],
+                {"Model": custom["antigravity"]["lightweight"]},
+            )
+
+            # Fails open when override file is missing (and load_tiers raises exact error)
+            missing_new = pathlib.Path(tmp) / "missing_new.json"
+            bad_env = {**base_env, "GOAT_ORCS_TIERS_FILE": str(missing_new)}
             proc_missing = subprocess.run(
                 [sys.executable, str(ANTIGRAVITY_HOOK_PATH)],
                 input=json.dumps(
@@ -275,11 +345,26 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
             )
             self.assertEqual(json.loads(proc_missing.stdout), {"decision": "allow"})
 
+            agy_mod = _load_module("agy_hook_tiers_test", ANTIGRAVITY_HOOK_PATH)
+            with patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(missing_new)}, clear=True):
+                with self.assertRaisesRegex(FileNotFoundError, "GOAT_ORCS_TIERS_FILE"):
+                    agy_mod.load_tiers("antigravity")
+            missing_legacy = pathlib.Path(tmp) / "missing_legacy.json"
+            with (
+                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(missing_legacy)}, clear=True),
+                redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "QUOTA_ROUTER_TIERS_FILE"):
+                    agy_mod.load_tiers("antigravity")
+
     def test_custom_env_override_in_claude_code_hook(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tiers_file = pathlib.Path(tmp) / "custom_tiers.json"
             custom = _write_custom_tiers(tiers_file)
-            env = {**os.environ, "QUOTA_ROUTER_TIERS_FILE": str(tiers_file)}
+            base_env = os.environ.copy()
+            base_env.pop("GOAT_ORCS_TIERS_FILE", None)
+            base_env.pop("QUOTA_ROUTER_TIERS_FILE", None)
+            env = {**base_env, "GOAT_ORCS_TIERS_FILE": str(tiers_file)}
 
             proc_std = subprocess.run(
                 [sys.executable, str(CLAUDE_CODE_HOOK_PATH)],
@@ -297,6 +382,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 env=env,
                 check=True,
             )
+            self.assertEqual(proc_std.stderr, "")
             self.assertEqual(
                 json.loads(proc_std.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
                 custom["claude-code"]["standard"],
@@ -319,10 +405,69 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 env=env,
                 check=True,
             )
+            self.assertEqual(proc_heavy.stderr, "")
             self.assertEqual(proc_heavy.stdout.strip(), "")
 
-            # Fails open when override file is missing
-            bad_env = {**os.environ, "QUOTA_ROUTER_TIERS_FILE": str(pathlib.Path(tmp) / "missing.json")}
+            # Legacy QUOTA_ROUTER_TIERS_FILE fallback emits stderr warning and clean JSON stdout
+            legacy_tiers = pathlib.Path(tmp) / "legacy_tiers.json"
+            legacy_custom = _write_custom_tiers(legacy_tiers)
+            legacy_custom["claude-code"]["standard"] = "legacy-cc-std"
+            legacy_tiers.write_text(json.dumps(legacy_custom, indent=2), encoding="utf-8")
+            legacy_env = {**base_env, "QUOTA_ROUTER_TIERS_FILE": str(legacy_tiers)}
+            proc_legacy = subprocess.run(
+                [sys.executable, str(CLAUDE_CODE_HOOK_PATH)],
+                input=json.dumps(
+                    {
+                        "tool_name": "Task",
+                        "tool_input": {
+                            "subagent_type": "general-purpose",
+                            "description": "Implement tests",
+                        },
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                env=legacy_env,
+                check=True,
+            )
+            self.assertIn("QUOTA_ROUTER_TIERS_FILE is deprecated", proc_legacy.stderr)
+            self.assertIn("GOAT_ORCS_TIERS_FILE", proc_legacy.stderr)
+            self.assertEqual(
+                json.loads(proc_legacy.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
+                "legacy-cc-std",
+            )
+
+            # Precedence: when both are set, GOAT_ORCS_TIERS_FILE wins silently
+            both_env = {
+                **base_env,
+                "GOAT_ORCS_TIERS_FILE": str(tiers_file),
+                "QUOTA_ROUTER_TIERS_FILE": str(legacy_tiers),
+            }
+            proc_both = subprocess.run(
+                [sys.executable, str(CLAUDE_CODE_HOOK_PATH)],
+                input=json.dumps(
+                    {
+                        "tool_name": "Task",
+                        "tool_input": {
+                            "subagent_type": "general-purpose",
+                            "description": "Implement tests",
+                        },
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                env=both_env,
+                check=True,
+            )
+            self.assertEqual(proc_both.stderr, "")
+            self.assertEqual(
+                json.loads(proc_both.stdout)["hookSpecificOutput"]["updatedInput"]["model"],
+                custom["claude-code"]["standard"],
+            )
+
+            # Fails open when override file is missing (and load_tiers raises exact error)
+            missing_new = pathlib.Path(tmp) / "missing_new.json"
+            bad_env = {**base_env, "GOAT_ORCS_TIERS_FILE": str(missing_new)}
             proc_missing = subprocess.run(
                 [sys.executable, str(CLAUDE_CODE_HOOK_PATH)],
                 input=json.dumps(
@@ -341,8 +486,20 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
             )
             self.assertEqual(proc_missing.stdout.strip(), "")
 
-    def test_custom_env_override_in_goat_pipeline_without_reload(self) -> None:
-        goat_pipeline = _load_module("goat_pipeline_tiers_test", GOAT_PIPELINE_PATH)
+            cc_mod = _load_module("cc_hook_tiers_test", CLAUDE_CODE_HOOK_PATH)
+            with patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(missing_new)}, clear=True):
+                with self.assertRaisesRegex(FileNotFoundError, "GOAT_ORCS_TIERS_FILE"):
+                    cc_mod.load_tiers("claude-code")
+            missing_legacy = pathlib.Path(tmp) / "missing_legacy.json"
+            with (
+                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(missing_legacy)}, clear=True),
+                redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "QUOTA_ROUTER_TIERS_FILE"):
+                    cc_mod.load_tiers("claude-code")
+
+    def test_custom_env_override_in_orcs_pipeline_without_reload(self) -> None:
+        orcs_pipeline = _load_module("orcs_pipeline_tiers_test", ORCS_PIPELINE_PATH)
         with tempfile.TemporaryDirectory() as tmp:
             tiers_file = pathlib.Path(tmp) / "custom_tiers.json"
             custom = _write_custom_tiers(tiers_file)
@@ -352,7 +509,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
 
             class StubWorker:
                 async def __call__(self, prompt: str, schema: dict) -> dict:
-                    if schema is goat_pipeline.PLAN_SCHEMA:
+                    if schema is orcs_pipeline.PLAN_SCHEMA:
                         return {
                             "steps": ["step 1"],
                             "target_files": ["a.py"],
@@ -371,7 +528,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                     return StubWorker()
 
                 async def _respond() -> dict:
-                    if schema is goat_pipeline.SEARCH_SCHEMA:
+                    if schema is orcs_pipeline.SEARCH_SCHEMA:
                         return {
                             "files": ["a.py"],
                             "key_symbols": ["fn"],
@@ -379,7 +536,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                             "estimated_risk": "low",
                             "risk_reason": "small",
                         }
-                    if schema is goat_pipeline.FIX_SCHEMA:
+                    if schema is orcs_pipeline.FIX_SCHEMA:
                         return {
                             "root_cause": "bug",
                             "changed_files": ["a.py"],
@@ -389,18 +546,20 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
 
                 return _respond()
 
+            stderr_buf = io.StringIO()
             with (
-                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(tiers_file)}),
-                patch.object(goat_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py\n+1"),
+                patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(tiers_file)}, clear=True),
+                patch.object(orcs_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py\n+1"),
                 patch.object(
-                    goat_pipeline,
+                    orcs_pipeline,
                     "run_shell",
                     side_effect=[(1, "fail"), (0, "ok")],
                 ),
                 redirect_stdout(io.StringIO()),
+                redirect_stderr(stderr_buf),
             ):
                 report = asyncio.run(
-                    goat_pipeline.run_pipeline(
+                    orcs_pipeline.run_pipeline(
                         workflow_args={
                             "task": "Fix bug",
                             "test_cmd": "pytest -q",
@@ -411,6 +570,7 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                     )
                 )
 
+            self.assertEqual(stderr_buf.getvalue(), "")
             self.assertEqual(
                 report["trace"]["models_used"],
                 {
@@ -425,10 +585,10 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
                 [expected["lightweight"], expected["standard"], expected["heavy"]],
             )
 
-    def test_goat_pipeline_dynamic_exec_without_dunder_file(self) -> None:
-        source = GOAT_PIPELINE_PATH.read_text(encoding="utf-8")
+    def test_orcs_pipeline_dynamic_exec_without_dunder_file(self) -> None:
+        source = ORCS_PIPELINE_PATH.read_text(encoding="utf-8")
         namespace: dict[str, object] = {}
-        exec(compile(source, str(GOAT_PIPELINE_PATH), "exec"), namespace)
+        exec(compile(source, str(ORCS_PIPELINE_PATH), "exec"), namespace)
         load_tiers_fn = namespace["load_tiers"]
         self.assertNotIn("__file__", namespace)
 
@@ -436,7 +596,8 @@ class TestTierDiscoveryAndOverrides(unittest.TestCase):
         try:
             os.chdir(REPO_ROOT)
             expected = json.loads(TIERS_JSON_PATH.read_text(encoding="utf-8"))["antigravity"]
-            self.assertEqual(load_tiers_fn("antigravity"), expected)
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(load_tiers_fn("antigravity"), expected)
         finally:
             os.chdir(orig_cwd)
 
@@ -467,7 +628,7 @@ class TestInstallerTiersHandling(unittest.TestCase):
             proc_install = self._run_installer("--all", home=home)
             self.assertEqual(proc_install.returncode, 0, proc_install.stderr)
 
-            agy_tiers = home / ".gemini" / "config" / "plugins" / "quota-router" / "tiers.json"
+            agy_tiers = home / ".gemini" / "config" / "plugins" / "goat-orcs" / "tiers.json"
             self.assertTrue(agy_tiers.is_file())
             self.assertEqual(agy_tiers.read_bytes(), expected_bytes)
             self.assertEqual(claude_tiers.read_bytes(), expected_bytes)
@@ -544,7 +705,7 @@ class TestInstallerTiersHandling(unittest.TestCase):
             self.assertEqual(proc_first_uninstall.returncode, 0, proc_first_uninstall.stderr)
             self.assertEqual(user_tiers.read_text(encoding="utf-8"), original_tiers)
             self.assertEqual(user_hook.read_text(encoding="utf-8"), original_hook)
-            self.assertFalse((home / ".claude" / "skills" / "goat-router").exists())
+            self.assertFalse((home / ".claude" / "skills" / "goat-orcs").exists())
 
             proc_second_uninstall = self._run_installer("--uninstall", "--claude-code", home=home)
             self.assertEqual(proc_second_uninstall.returncode, 0, proc_second_uninstall.stderr)
