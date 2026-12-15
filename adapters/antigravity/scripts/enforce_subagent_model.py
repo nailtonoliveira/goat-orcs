@@ -52,9 +52,21 @@ SECURITY_BLOCKLIST_RE = re.compile(
 
 
 def _find_tiers_file(start_dir: pathlib.Path) -> pathlib.Path:
-    env_path = os.environ.get("QUOTA_ROUTER_TIERS_FILE", "").strip()
+    env_path = os.environ.get("GOAT_ORCS_TIERS_FILE", "").strip()
     if env_path:
         path = pathlib.Path(env_path).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"GOAT_ORCS_TIERS_FILE not found: {path}")
+        return path
+
+    legacy_env_path = os.environ.get("QUOTA_ROUTER_TIERS_FILE", "").strip()
+    if legacy_env_path:
+        print(
+            "WARNING: QUOTA_ROUTER_TIERS_FILE is deprecated and will be removed in v0.3.0; "
+            "use GOAT_ORCS_TIERS_FILE instead.",
+            file=sys.stderr,
+        )
+        path = pathlib.Path(legacy_env_path).expanduser()
         if not path.is_file():
             raise FileNotFoundError(f"QUOTA_ROUTER_TIERS_FILE not found: {path}")
         return path
@@ -174,7 +186,7 @@ def main() -> int:
             {
                 "decision": "allow",
                 "reason": (
-                    f"quota-router: set subagent {model_key} from {previous_label} "
+                    f"goat-orcs: set subagent {model_key} from {previous_label} "
                     f"to {target} to preserve session quota"
                 ),
                 "overwrite": {model_key: target},

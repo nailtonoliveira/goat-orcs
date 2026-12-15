@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a bug or unexpected behavior in Quota Router
+about: Report a bug or unexpected behavior in goat-orcs
 title: "bug: "
 labels: ["type:bug"]
 assignees: ""
@@ -33,4 +33,4 @@ What you expected to happen.
 - OS:
 - Python version (`python3 --version`):
 - CLI version:
-- Quota Router version / commit SHA:
+- goat-orcs version / commit SHA:

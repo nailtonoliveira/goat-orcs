@@ -8,19 +8,21 @@ TARGET_ANTIGRAVITY=false
 TARGET_CLAUDE_CODE=false
 TARGET_CODEX=false
 TARGET_OPENCODE=false
-START_MARKER="<!-- quota-router:start -->"
-END_MARKER="<!-- quota-router:end -->"
+START_MARKER="<!-- goat-orcs:start -->"
+END_MARKER="<!-- goat-orcs:end -->"
+LEGACY_START_MARKER="<!-- quota-router:start -->"
+LEGACY_END_MARKER="<!-- quota-router:end -->"
 VERSION=""
 
 usage() {
   cat <<'EOF'
-Quota Router Installer
+goat-orcs Installer
 
 Usage:
   ./install.sh [OPTIONS]
 
 Options:
-  --antigravity   Target native Antigravity (agy) plugin (~/.gemini/config/plugins/quota-router)
+  --antigravity   Target native Antigravity (agy) plugin (~/.gemini/config/plugins/goat-orcs)
   --claude-code   Target Claude Code skill, hook, and CLAUDE.md policy (~/.claude)
   --codex         Target OpenAI Codex CLI skill and AGENTS.md policy (~/.codex)
   --opencode      Target OpenCode skill and AGENTS.md policy (~/.config/opencode)
@@ -113,7 +115,7 @@ resolve_version() {
       exit 1
     fi
   else
-    VERSION="0.1.0"
+    VERSION="0.2.0"
     if [[ "$MODE" == "install" ]]; then
       if [[ "$DRY_RUN" == true ]]; then
         echo "[dry-run] create $version_file ($VERSION)"
@@ -165,7 +167,7 @@ backup_policy_file() {
     return 0
   fi
 
-  if grep -Fq "$START_MARKER" "$target" 2>/dev/null; then
+  if grep -Fq "$START_MARKER" "$target" 2>/dev/null || grep -Fq "$LEGACY_START_MARKER" "$target" 2>/dev/null; then
     return 0
   fi
 
@@ -208,6 +210,43 @@ remove_and_restore_if_owned() {
   fi
 }
 
+migrate_legacy_dir() {
+  local legacy_dir="$1"
+  local backup="${legacy_dir}.bak"
+
+  if [[ ! -e "$legacy_dir" ]]; then
+    return 0
+  fi
+
+  if [[ ! -e "$backup" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      echo "[dry-run] backup $legacy_dir -> $backup"
+    else
+      cp -a "$legacy_dir" "$backup"
+    fi
+  fi
+
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "[dry-run] remove legacy $legacy_dir"
+  else
+    rm -rf "$legacy_dir"
+  fi
+}
+
+remove_legacy_dir() {
+  local legacy_dir="$1"
+
+  if [[ ! -e "$legacy_dir" ]]; then
+    return 0
+  fi
+
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "[dry-run] remove legacy $legacy_dir"
+  else
+    rm -rf "$legacy_dir"
+  fi
+}
+
 append_managed_block() {
   local src_file="$1"
   local dst_file="$2"
@@ -222,21 +261,38 @@ append_managed_block() {
   mkdir -p "$(dirname "$dst_file")"
   touch "$dst_file"
 
-  python3 - "$src_file" "$dst_file" "$START_MARKER" "$END_MARKER" <<'PY'
+  python3 - "$src_file" "$dst_file" "$START_MARKER" "$END_MARKER" "$LEGACY_START_MARKER" "$LEGACY_END_MARKER" <<'PY'
 import pathlib, re, sys
 
-src, dst, start, end = sys.argv[1:5]
+src, dst, start, end, legacy_start, legacy_end = sys.argv[1:7]
 block = f"{start}\n{pathlib.Path(src).read_text(encoding='utf-8').strip()}\n{end}\n"
 dst_path = pathlib.Path(dst)
 existing = dst_path.read_text(encoding="utf-8")
 
-pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.DOTALL)
-if pattern.search(existing):
-    updated = pattern.sub(lambda _: block, existing, count=1)
-else:
-    sep = "\n\n" if existing.strip() else ""
-    updated = existing.rstrip() + sep + block
+legacy_pattern = re.compile(
+    re.escape(legacy_start) + r".*?" + re.escape(legacy_end) + r"\n?",
+    re.DOTALL,
+)
+cleaned = legacy_pattern.sub("", existing)
 
+pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.DOTALL)
+if pattern.search(cleaned):
+    updated = pattern.sub(lambda _: block, cleaned, count=1)
+    first_end = updated.find(end) + len(end)
+    head = updated[:first_end]
+    tail = updated[first_end:]
+    if tail.startswith("\n"):
+        head += "\n"
+        tail = tail[1:]
+    updated = head + pattern.sub("", tail)
+else:
+    if not cleaned.strip():
+        updated = block
+    else:
+        updated = cleaned.rstrip() + "\n\n" + block
+
+if updated.strip():
+    updated = re.sub(r"\n{3,}", "\n\n", updated).rstrip() + "\n"
 dst_path.write_text(updated, encoding="utf-8")
 PY
 }
@@ -259,27 +315,33 @@ uninstall_policy_file() {
   fi
 
   if [[ "$DRY_RUN" == true ]]; then
-    if grep -Fq "$START_MARKER" "$dst_file" 2>/dev/null; then
+    if grep -Fq "$START_MARKER" "$dst_file" 2>/dev/null || grep -Fq "$LEGACY_START_MARKER" "$dst_file" 2>/dev/null; then
       echo "[dry-run] strip managed policy block from $dst_file"
     fi
     return 0
   fi
 
-  python3 - "$dst_file" "$START_MARKER" "$END_MARKER" <<'PY'
+  python3 - "$dst_file" "$START_MARKER" "$END_MARKER" "$LEGACY_START_MARKER" "$LEGACY_END_MARKER" <<'PY'
 import pathlib, re, sys
 
-dst, start, end = sys.argv[1:4]
+dst, start, end, legacy_start, legacy_end = sys.argv[1:6]
 dst_path = pathlib.Path(dst)
 existing = dst_path.read_text(encoding="utf-8")
-pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n?", re.DOTALL)
-if not pattern.search(existing):
+
+changed = False
+for s_m, e_m in ((start, end), (legacy_start, legacy_end)):
+    pattern = re.compile(re.escape(s_m) + r".*?" + re.escape(e_m) + r"\n?", re.DOTALL)
+    if pattern.search(existing):
+        existing = pattern.sub("", existing)
+        changed = True
+
+if not changed:
     sys.exit(0)
 
-updated = pattern.sub("", existing, count=1)
-if not updated.strip():
+if not existing.strip():
     dst_path.unlink()
 else:
-    updated = re.sub(r"\n{3,}", "\n\n", updated).strip("\n") + "\n"
+    updated = re.sub(r"\n{3,}", "\n\n", existing).strip("\n") + "\n"
     dst_path.write_text(updated, encoding="utf-8")
 PY
 }
@@ -319,8 +381,8 @@ settings_path = pathlib.Path(settings_raw)
 backup_path = pathlib.Path(backup_raw)
 
 HOOK_COMMAND = "python3 ~/.claude/hooks/enforce_subagent_model.py"
-QUOTA_HOOK = {"type": "command", "command": HOOK_COMMAND}
-QUOTA_ENTRY = {"matcher": "Agent|Task", "hooks": [QUOTA_HOOK]}
+ORCS_HOOK = {"type": "command", "command": HOOK_COMMAND}
+ORCS_ENTRY = {"matcher": "Agent|Task", "hooks": [ORCS_HOOK]}
 MANAGED_HOOK_PATH = (
     pathlib.Path.home() / ".claude" / "hooks" / "enforce_subagent_model.py"
 ).resolve(strict=False)
@@ -460,9 +522,9 @@ if action == "validate":
 
 if action == "install":
     if not settings_path.exists():
-        data = {"hooks": {"PreToolUse": [QUOTA_ENTRY]}}
+        data = {"hooks": {"PreToolUse": [ORCS_ENTRY]}}
         if dry_run:
-            print(f"[dry-run] create {settings_path} with Quota Router PreToolUse hook")
+            print(f"[dry-run] create {settings_path} with goat-orcs PreToolUse hook")
             sys.exit(0)
         settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -491,7 +553,7 @@ if action == "install":
             for item in entry["hooks"]:
                 if is_quota_hook_item(item):
                     if not canonical_present and not entry_quota_added:
-                        updated_hooks.append(QUOTA_HOOK)
+                        updated_hooks.append(ORCS_HOOK)
                         canonical_present = True
                         entry_quota_added = True
                 else:
@@ -510,7 +572,7 @@ if action == "install":
                 new_pre_tool_use.append(updated_entry)
 
     if not canonical_present:
-        new_pre_tool_use.append(QUOTA_ENTRY)
+        new_pre_tool_use.append(ORCS_ENTRY)
 
     hooks["PreToolUse"] = new_pre_tool_use
     changed = data != original_data
@@ -519,9 +581,9 @@ if action == "install":
         if changed:
             if not backup_path.exists():
                 print(f"[dry-run] backup {settings_path} -> {backup_path}")
-            print(f"[dry-run] merge Quota Router PreToolUse hook into {settings_path}")
+            print(f"[dry-run] merge goat-orcs PreToolUse hook into {settings_path}")
         else:
-            print(f"[dry-run] Quota Router PreToolUse hook already registered in {settings_path}")
+            print(f"[dry-run] goat-orcs PreToolUse hook already registered in {settings_path}")
         sys.exit(0)
 
     if changed:
@@ -571,7 +633,7 @@ if action == "uninstall":
         if not data:
             print(f"[dry-run] remove empty {settings_path}")
         else:
-            print(f"[dry-run] remove Quota Router PreToolUse hook from {settings_path}")
+            print(f"[dry-run] remove goat-orcs PreToolUse hook from {settings_path}")
         sys.exit(0)
 
     if not data:
@@ -583,26 +645,28 @@ PY
 }
 
 install_antigravity() {
-  local dst="$HOME/.gemini/config/plugins/quota-router"
+  local legacy_dst="$HOME/.gemini/config/plugins/quota-router"
+  local dst="$HOME/.gemini/config/plugins/goat-orcs"
   local src="$REPO_DIR/adapters/antigravity"
   local already_installed=false
   [[ -f "$dst/VERSION" ]] && already_installed=true
   echo "Installing Antigravity plugin -> $dst"
 
+  migrate_legacy_dir "$legacy_dst"
   backup_target "$dst" "$already_installed"
-  run_cmd mkdir -p "$dst/rules" "$dst/scripts" "$dst/skills/goat-router/scripts"
+  run_cmd mkdir -p "$dst/rules" "$dst/scripts" "$dst/skills/goat-orcs/scripts"
   run_cmd cp "$src/plugin.json" "$dst/plugin.json"
   run_cmd cp "$src/hooks.json" "$dst/hooks.json"
   run_cmd cp "$REPO_DIR/core/tiers.json" "$dst/tiers.json"
   run_cmd cp "$src/rules/AGENTS.md" "$dst/rules/AGENTS.md"
   run_cmd cp "$src/scripts/enforce_subagent_model.py" "$dst/scripts/enforce_subagent_model.py"
   run_cmd chmod +x "$dst/scripts/enforce_subagent_model.py"
-  run_cmd cp "$src/skills/goat-router/scripts/goat_pipeline.py" "$dst/skills/goat-router/scripts/goat_pipeline.py"
+  run_cmd cp "$src/skills/goat-orcs/scripts/orcs_pipeline.py" "$dst/skills/goat-orcs/scripts/orcs_pipeline.py"
 
   if [[ "$DRY_RUN" == true ]]; then
-    echo "[dry-run] render $src/skills/goat-router/SKILL.md ({{PLUGIN_DIR}} -> $dst) -> $dst/skills/goat-router/SKILL.md"
+    echo "[dry-run] render $src/skills/goat-orcs/SKILL.md ({{PLUGIN_DIR}} -> $dst) -> $dst/skills/goat-orcs/SKILL.md"
   else
-    python3 - "$src/skills/goat-router/SKILL.md" "$dst/skills/goat-router/SKILL.md" "$dst" <<'PY'
+    python3 - "$src/skills/goat-orcs/SKILL.md" "$dst/skills/goat-orcs/SKILL.md" "$dst" <<'PY'
 import pathlib, sys
 src, dst, plugin_dir = sys.argv[1:4]
 text = pathlib.Path(src).read_text(encoding="utf-8").replace("{{PLUGIN_DIR}}", plugin_dir)
@@ -617,16 +681,17 @@ install_claude_code() {
   local base="$HOME/.claude"
   local src="$REPO_DIR/adapters/claude-code"
   local already_installed=false
-  [[ -f "$base/skills/goat-router/VERSION" ]] && already_installed=true
+  [[ -f "$base/skills/goat-orcs/VERSION" || -f "$base/skills/goat-router/VERSION" ]] && already_installed=true
   echo "Installing Claude Code adapter -> $base"
 
   manage_claude_settings validate "$base/settings.json"
-  backup_target "$base/skills/goat-router" "$already_installed"
+  migrate_legacy_dir "$base/skills/goat-router"
+  backup_target "$base/skills/goat-orcs" "$already_installed"
   backup_target "$base/hooks/enforce_subagent_model.py" "$already_installed"
   backup_target "$base/hooks/tiers.json" "$already_installed"
-  run_cmd mkdir -p "$base/skills/goat-router" "$base/hooks"
-  run_cmd cp "$src/skills/goat-router/SKILL.md" "$base/skills/goat-router/SKILL.md"
-  write_version_file "$base/skills/goat-router/VERSION"
+  run_cmd mkdir -p "$base/skills/goat-orcs" "$base/hooks"
+  run_cmd cp "$src/skills/goat-orcs/SKILL.md" "$base/skills/goat-orcs/SKILL.md"
+  write_version_file "$base/skills/goat-orcs/VERSION"
   run_cmd cp "$src/hooks/enforce_subagent_model.py" "$base/hooks/enforce_subagent_model.py"
   run_cmd chmod +x "$base/hooks/enforce_subagent_model.py"
   run_cmd cp "$REPO_DIR/core/tiers.json" "$base/hooks/tiers.json"
@@ -639,13 +704,14 @@ install_codex() {
   local base="$HOME/.codex"
   local src="$REPO_DIR/adapters/codex"
   local already_installed=false
-  [[ -f "$base/skills/goat-router/VERSION" ]] && already_installed=true
+  [[ -f "$base/skills/goat-orcs/VERSION" ]] && already_installed=true
   echo "Installing Codex CLI adapter -> $base"
 
-  backup_target "$base/skills/goat-router" "$already_installed"
-  run_cmd mkdir -p "$base/skills/goat-router"
-  run_cmd cp "$REPO_DIR/core/skills/goat-router/SKILL.md" "$base/skills/goat-router/SKILL.md"
-  write_version_file "$base/skills/goat-router/VERSION"
+  migrate_legacy_dir "$base/skills/goat-router"
+  backup_target "$base/skills/goat-orcs" "$already_installed"
+  run_cmd mkdir -p "$base/skills/goat-orcs"
+  run_cmd cp "$REPO_DIR/core/skills/goat-orcs/SKILL.md" "$base/skills/goat-orcs/SKILL.md"
+  write_version_file "$base/skills/goat-orcs/VERSION"
   append_managed_block "$src/AGENTS.md" "$base/AGENTS.md"
   echo "  ✓ Codex CLI skill and AGENTS.md policy installed (v$VERSION)."
 }
@@ -654,27 +720,33 @@ install_opencode() {
   local base="$HOME/.config/opencode"
   local src="$REPO_DIR/adapters/opencode"
   local already_installed=false
-  [[ -f "$base/skills/goat-router/VERSION" ]] && already_installed=true
+  [[ -f "$base/skills/goat-orcs/VERSION" ]] && already_installed=true
   echo "Installing OpenCode adapter -> $base"
 
-  backup_target "$base/skills/goat-router" "$already_installed"
-  run_cmd mkdir -p "$base/skills/goat-router"
-  run_cmd cp "$REPO_DIR/core/skills/goat-router/SKILL.md" "$base/skills/goat-router/SKILL.md"
-  write_version_file "$base/skills/goat-router/VERSION"
+  migrate_legacy_dir "$base/skills/goat-router"
+  backup_target "$base/skills/goat-orcs" "$already_installed"
+  run_cmd mkdir -p "$base/skills/goat-orcs"
+  run_cmd cp "$REPO_DIR/core/skills/goat-orcs/SKILL.md" "$base/skills/goat-orcs/SKILL.md"
+  write_version_file "$base/skills/goat-orcs/VERSION"
   append_managed_block "$src/AGENTS.md" "$base/AGENTS.md"
   echo "  ✓ OpenCode skill and AGENTS.md policy installed (v$VERSION)."
 }
 
 uninstall_antigravity() {
-  local dst="$HOME/.gemini/config/plugins/quota-router"
+  local dst="$HOME/.gemini/config/plugins/goat-orcs"
+  local legacy_dst="$HOME/.gemini/config/plugins/quota-router"
   echo "Uninstalling Antigravity plugin -> $dst"
   remove_and_restore_target "$dst"
+  remove_legacy_dir "$legacy_dst"
   echo "  ✓ Antigravity plugin uninstalled."
 }
 
 uninstall_claude_code() {
   local base="$HOME/.claude"
-  local marker="$base/skills/goat-router/VERSION"
+  local marker="$base/skills/goat-orcs/VERSION"
+  if [[ ! -f "$marker" && -f "$base/skills/goat-router/VERSION" ]]; then
+    marker="$base/skills/goat-router/VERSION"
+  fi
   echo "Uninstalling Claude Code adapter -> $base"
   remove_and_restore_if_owned \
     "$base/hooks/enforce_subagent_model.py" \
@@ -684,7 +756,8 @@ uninstall_claude_code() {
     "$base/hooks/tiers.json" \
     "$REPO_DIR/core/tiers.json" \
     "$marker"
-  remove_and_restore_target "$base/skills/goat-router"
+  remove_and_restore_target "$base/skills/goat-orcs"
+  remove_legacy_dir "$base/skills/goat-router"
   uninstall_policy_file "$base/CLAUDE.md"
   manage_claude_settings uninstall "$base/settings.json"
   echo "  ✓ Claude Code adapter uninstalled."
@@ -693,7 +766,8 @@ uninstall_claude_code() {
 uninstall_codex() {
   local base="$HOME/.codex"
   echo "Uninstalling Codex CLI adapter -> $base"
-  remove_and_restore_target "$base/skills/goat-router"
+  remove_and_restore_target "$base/skills/goat-orcs"
+  remove_legacy_dir "$base/skills/goat-router"
   uninstall_policy_file "$base/AGENTS.md"
   echo "  ✓ Codex CLI adapter uninstalled."
 }
@@ -701,7 +775,8 @@ uninstall_codex() {
 uninstall_opencode() {
   local base="$HOME/.config/opencode"
   echo "Uninstalling OpenCode adapter -> $base"
-  remove_and_restore_target "$base/skills/goat-router"
+  remove_and_restore_target "$base/skills/goat-orcs"
+  remove_legacy_dir "$base/skills/goat-router"
   uninstall_policy_file "$base/AGENTS.md"
   echo "  ✓ OpenCode adapter uninstalled."
 }
@@ -710,8 +785,9 @@ check_target() {
   local name="$1"
   local version_file="$2"
   local policy_file="$3"
-  local extra_error="$4"
-  shift 4
+  local legacy_dir="$4"
+  local extra_error="$5"
+  shift 5
   local required_files=("$@")
   local missing=()
 
@@ -727,6 +803,13 @@ check_target() {
     elif ! grep -Fq "$START_MARKER" "$policy_file" 2>/dev/null || ! grep -Fq "$END_MARKER" "$policy_file" 2>/dev/null; then
       missing+=("missing managed block in $policy_file")
     fi
+    if [[ -f "$policy_file" ]] && ( grep -Fq "$LEGACY_START_MARKER" "$policy_file" 2>/dev/null || grep -Fq "$LEGACY_END_MARKER" "$policy_file" 2>/dev/null ); then
+      missing+=("pending migration: legacy quota-router markers in $policy_file")
+    fi
+  fi
+
+  if [[ -n "$legacy_dir" && -e "$legacy_dir" ]]; then
+    missing+=("pending migration: legacy directory $legacy_dir exists")
   fi
 
   if [[ -n "$extra_error" ]]; then
@@ -756,27 +839,27 @@ check_claude_code() {
   local base="$HOME/.claude"
   local settings_err=""
   settings_err="$(manage_claude_settings check "$base/settings.json" 2>&1)" || true
-  check_target "claude-code" "$base/skills/goat-router/VERSION" "$base/CLAUDE.md" "$settings_err" \
-    "$base/skills/goat-router/SKILL.md" \
-    "$base/skills/goat-router/VERSION" \
+  check_target "claude-code" "$base/skills/goat-orcs/VERSION" "$base/CLAUDE.md" "$base/skills/goat-router" "$settings_err" \
+    "$base/skills/goat-orcs/SKILL.md" \
+    "$base/skills/goat-orcs/VERSION" \
     "$base/hooks/enforce_subagent_model.py" \
     "$base/hooks/tiers.json"
 }
 
 check_all_selected() {
   local ok=true
-  echo "Checking Quota Router installation (expected version: ${VERSION:-unknown})..."
+  echo "Checking goat-orcs installation (expected version: ${VERSION:-unknown})..."
 
   if [[ "$TARGET_ANTIGRAVITY" == true ]]; then
-    local dst="$HOME/.gemini/config/plugins/quota-router"
-    check_target "antigravity" "$dst/VERSION" "" "" \
+    local dst="$HOME/.gemini/config/plugins/goat-orcs"
+    check_target "antigravity" "$dst/VERSION" "" "$HOME/.gemini/config/plugins/quota-router" "" \
       "$dst/plugin.json" \
       "$dst/hooks.json" \
       "$dst/tiers.json" \
       "$dst/rules/AGENTS.md" \
       "$dst/scripts/enforce_subagent_model.py" \
-      "$dst/skills/goat-router/SKILL.md" \
-      "$dst/skills/goat-router/scripts/goat_pipeline.py" \
+      "$dst/skills/goat-orcs/SKILL.md" \
+      "$dst/skills/goat-orcs/scripts/orcs_pipeline.py" \
       "$dst/VERSION" || ok=false
   fi
 
@@ -786,16 +869,16 @@ check_all_selected() {
 
   if [[ "$TARGET_CODEX" == true ]]; then
     local base="$HOME/.codex"
-    check_target "codex" "$base/skills/goat-router/VERSION" "$base/AGENTS.md" "" \
-      "$base/skills/goat-router/SKILL.md" \
-      "$base/skills/goat-router/VERSION" || ok=false
+    check_target "codex" "$base/skills/goat-orcs/VERSION" "$base/AGENTS.md" "$base/skills/goat-router" "" \
+      "$base/skills/goat-orcs/SKILL.md" \
+      "$base/skills/goat-orcs/VERSION" || ok=false
   fi
 
   if [[ "$TARGET_OPENCODE" == true ]]; then
     local base="$HOME/.config/opencode"
-    check_target "opencode" "$base/skills/goat-router/VERSION" "$base/AGENTS.md" "" \
-      "$base/skills/goat-router/SKILL.md" \
-      "$base/skills/goat-router/VERSION" || ok=false
+    check_target "opencode" "$base/skills/goat-orcs/VERSION" "$base/AGENTS.md" "$base/skills/goat-router" "" \
+      "$base/skills/goat-orcs/SKILL.md" \
+      "$base/skills/goat-orcs/VERSION" || ok=false
   fi
 
   if [[ "$ok" == true ]]; then

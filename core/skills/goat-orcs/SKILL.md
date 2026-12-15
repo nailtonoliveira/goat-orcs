@@ -1,5 +1,5 @@
 ---
-name: goat-router
+name: goat-orcs
 description: >-
   Cost-optimized multi-stage coding workflow (Search -> Plan -> Edit -> Test ->
   Escalate/Review). Preserves prompt cache, routes exploration and routine edits
@@ -7,7 +7,7 @@ description: >-
   escalates to a frontier model only on failure or high risk.
 ---
 
-# GOAT Router — Portable Staged Coding Workflow
+# goat-orcs — Portable Staged Coding Workflow
 
 Use this workflow to avoid burning frontier-model quota on codebase exploration, routine edits, and iterative test loops.
 

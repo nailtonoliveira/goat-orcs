@@ -6,7 +6,7 @@ import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 AGENSI_DIR = REPO_ROOT / "adapters" / "agensi"
-SKILL_PATH = AGENSI_DIR / "quota-router-lite" / "SKILL.md"
+SKILL_PATH = AGENSI_DIR / "goat-orcs-lite" / "SKILL.md"
 LISTING_MD = AGENSI_DIR / "LISTING.md"
 STANDARD_FRONTMATTER_FIELDS: frozenset[str] = frozenset(
     {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
@@ -103,7 +103,7 @@ class TestAgensiSkillPackage(unittest.TestCase):
     def test_files_exist_and_are_utf8_readable(self) -> None:
         self.assertFalse(
             (AGENSI_DIR / "SKILL.md").exists(),
-            "Legacy adapters/agensi/SKILL.md should be removed in favor of quota-router-lite/SKILL.md",
+            "Legacy adapters/agensi/SKILL.md should be removed in favor of goat-orcs-lite/SKILL.md",
         )
         for path in (SKILL_PATH, LISTING_MD):
             self.assertTrue(path.is_file(), f"Missing required file: {path}")
@@ -114,8 +114,9 @@ class TestAgensiSkillPackage(unittest.TestCase):
         content = SKILL_PATH.read_text(encoding="utf-8")
         fm = parse_frontmatter(content)
 
-        self.assertEqual(fm.get("name"), "quota-router-lite")
+        self.assertEqual(fm.get("name"), "goat-orcs-lite")
         self.assertEqual(SKILL_PATH.parent.name, fm.get("name"))
+        self.assertIn("goat-orcs · Smart Quota & Multi-Agent Orchestrator", content)
         self.assertLessEqual(set(fm.keys()), STANDARD_FRONTMATTER_FIELDS)
         self.assertNotIn("category", fm)
         self.assertNotIn("tags", fm)
@@ -175,9 +176,9 @@ class TestAgensiSkillPackage(unittest.TestCase):
 
     def test_absolute_path_detector_catches_paths_without_false_positives(self) -> None:
         for bad_sample in (
-            "/tmp/quota-router-cache",
+            "/tmp/goat-orcs-cache",
             "Read `/etc/passwd` or /var/log/syslog",
-            "Install into /opt/quota-router",
+            "Install into /opt/goat-orcs",
             r"D:\workspace",
             r"C:\Users\dev\project",
             "C:/Users/dev/project",
@@ -195,23 +196,23 @@ class TestAgensiSkillPackage(unittest.TestCase):
             "Lightweight / Standard / Heavy",
             "session/token validation",
             "Search -> Plan -> Edit -> Test -> Review",
-            "adapters/agensi/quota-router-lite/SKILL.md",
+            "adapters/agensi/goat-orcs-lite/SKILL.md",
         ):
             with self.subTest(safe_sample=safe_sample):
                 self.assertEqual(find_forbidden_patterns(safe_sample), [])
 
     def test_parse_frontmatter_quote_validation(self) -> None:
         parsed = parse_frontmatter(
-            '---\nname: "quota-router-lite"\ndescription: \'Valid desc.\'\n---\n'
+            '---\nname: "goat-orcs-lite"\ndescription: \'Valid desc.\'\n---\n'
         )
-        self.assertEqual(parsed, {"name": "quota-router-lite", "description": "Valid desc."})
+        self.assertEqual(parsed, {"name": "goat-orcs-lite", "description": "Valid desc."})
 
         invalid_samples = (
-            '---\nname: "quota-router-lite\ndescription: Valid desc.\n---\n',
-            "---\nname: 'quota-router-lite\ndescription: Valid desc.\n---\n",
-            '---\nname: quota-router-lite"\ndescription: Valid desc.\n---\n',
-            '---\nname: "quota-router-lite\'\ndescription: Valid desc.\n---\n',
-            '---\nname: quota-router-lite\ntags:\n  - "unclosed\n---\n',
+            '---\nname: "goat-orcs-lite\ndescription: Valid desc.\n---\n',
+            "---\nname: 'goat-orcs-lite\ndescription: Valid desc.\n---\n",
+            '---\nname: goat-orcs-lite"\ndescription: Valid desc.\n---\n',
+            '---\nname: "goat-orcs-lite\'\ndescription: Valid desc.\n---\n',
+            '---\nname: goat-orcs-lite\ntags:\n  - "unclosed\n---\n',
         )
         for sample in invalid_samples:
             with self.subTest(sample=sample), self.assertRaises(ValueError):

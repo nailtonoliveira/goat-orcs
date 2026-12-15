@@ -1,12 +1,12 @@
 # Architecture & Design Principles
 
-Quota Router is structured around a **Core + Adapters** model so the orchestration principles remain consistent across AI coding CLIs while taking advantage of each platform's native capabilities (hooks, subagents, dynamic workflows).
+`goat-orcs` is structured around a **Core + Adapters** model so the orchestration principles remain consistent across AI coding CLIs while taking advantage of each platform's native capabilities (hooks, subagents, dynamic workflows).
 
 ## Core Design Principles
 
 1. **Prompt Cache Pinning**
    - In standard agent loops, mixing large search outputs with edits invalidates or bloats the prefix cache.
-   - `goat-router` isolates read-only discovery in a fast-tier worker and pins **Plan + Edit** to the *same* balanced-tier worker conversation so the editing turn reuses the warm cache created during planning.
+   - `goat-orcs` isolates read-only discovery in a fast-tier worker and pins **Plan + Edit** to the *same* balanced-tier worker conversation so the editing turn reuses the warm cache created during planning.
 
 2. **Deterministic Zero-LLM Verification**
    - Running tests and reading exit codes does not require an LLM turn.
@@ -29,6 +29,7 @@ To add support for another coding CLI (e.g., Cursor, Windsurf, Cline, Gemini CLI
    - `README.md` (installation & configuration notes)
    - Policy file in that CLI's native format (mapping the 3 tiers: Fast / Balanced / Frontier)
    - Optional `PreToolUse` hook or native workflow script if the CLI supports it
-2. Reuse `core/skills/goat-router/SKILL.md` unless the CLI needs tool-specific instructions.
+2. Reuse `core/skills/goat-orcs/SKILL.md` unless the CLI needs tool-specific instructions.
 3. Add a `--<cli-name>` flag to `install.sh` using `append_managed_block` for idempotent rule installation.
 4. Add unit tests under `tests/` if your adapter includes executable scripts/hooks.
+5. Reference centralized model tiers from `core/tiers.json` (overridable via `GOAT_ORCS_TIERS_FILE`).

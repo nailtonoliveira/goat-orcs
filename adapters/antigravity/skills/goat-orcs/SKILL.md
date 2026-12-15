@@ -1,5 +1,5 @@
 ---
-name: goat-router
+name: goat-orcs
 description: >-
   Use this skill for multi-step coding, refactoring, or debugging tasks
   (Search -> Plan -> Edit -> Test -> Review) to save Gemini session quota via a
@@ -8,7 +8,7 @@ description: >-
   escalates to pro only on failure or high risk.
 ---
 
-# GOAT Router Pipeline (`run_workflow`)
+# goat-orcs Pipeline (`run_workflow`)
 
 Run a cost-optimized, cache-pinned multi-stage pipeline instead of burning main-session `pro` tokens on exploration, routine edits, and test loops.
 
@@ -19,7 +19,7 @@ Run a cost-optimized, cache-pinned multi-stage pipeline instead of burning main-
 ## How to Run
 
 Call `run_workflow` with:
-- **`ScriptPath`**: `{{PLUGIN_DIR}}/skills/goat-router/scripts/goat_pipeline.py`
+- **`ScriptPath`**: `{{PLUGIN_DIR}}/skills/goat-orcs/scripts/orcs_pipeline.py`
 - **`Description`**: Short 4–8 word summary of the task.
 - **`Args`**: JSON object matching the parameters below:
 
@@ -42,7 +42,7 @@ Call `run_workflow` with:
 
 ```json
 {
-  "ScriptPath": "{{PLUGIN_DIR}}/skills/goat-router/scripts/goat_pipeline.py",
+  "ScriptPath": "{{PLUGIN_DIR}}/skills/goat-orcs/scripts/orcs_pipeline.py",
   "Description": "GOAT pipeline: add rate limiter middleware",
   "Args": {
     "task": "Add token-bucket rate limiting middleware to src/api/server.py and unit tests.",

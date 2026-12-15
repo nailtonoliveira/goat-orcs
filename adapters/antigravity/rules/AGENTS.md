@@ -1,4 +1,4 @@
-# Quota Router — Senior & GOAT Orchestration Policy
+# goat-orcs — Senior & GOAT Orchestration Policy
 
 Optimize session and weekly Gemini quota by preserving prompt cache, offloading heavy exploration, and escalating to heavier tiers only when needed.
 
@@ -21,5 +21,5 @@ When calling `invoke_subagent`, always pass `Model` explicitly instead of `"inhe
 - When escalating, pass only compact failure context (plan, `git diff`, exact error), never full raw logs.
 
 ## 4. Staged Multi-Step Tasks (GOAT Level)
-- For non-trivial multi-step coding tasks (`Search → Plan → Edit → Test → Review`), especially when an automated test/build command exists, load and follow the **`goat-router`** skill to run its staged `run_workflow` pipeline (`flash_lite` search → pinned `flash` plan/edit → zero-LLM test → `pro` escalation only on failure).
-- Skip `goat-router` for trivial 1–2 step edits or pure Q&A.
+- For non-trivial multi-step coding tasks (`Search → Plan → Edit → Test → Review`), especially when an automated test/build command exists, load and follow the **`goat-orcs`** skill to run its staged `run_workflow` pipeline (`flash_lite` search → pinned `flash` plan/edit → zero-LLM test → `pro` escalation only on failure).
+- Skip `goat-orcs` for trivial 1–2 step edits or pure Q&A.

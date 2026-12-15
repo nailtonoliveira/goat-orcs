@@ -1,4 +1,4 @@
-# Quota Router — Codex CLI Policy
+# goat-orcs — Codex CLI Policy
 
 Optimize OpenAI Codex CLI token usage and latency by keeping context clean, delegating read-only exploration to lightweight runs, verifying deterministically, and escalating to higher reasoning effort only on failure or high risk.
 
@@ -13,6 +13,6 @@ Optimize OpenAI Codex CLI token usage and latency by keeping context clean, dele
 - Run tests deterministically (`CI=true`, non-interactive) before any further LLM reasoning.
 - Escalate to deeper reasoning / frontier models only when tests fail repeatedly, >6 files are impacted, or security/concurrency invariants are involved.
 
-## 3. Staged Multi-Step Workflow (`goat-router`)
-- Follow the `goat-router` skill (`Search -> Plan -> Edit -> Test -> Escalate/Review`) for multi-step features, refactors, and bug fixes.
+## 3. Staged Multi-Step Workflow (`goat-orcs`)
+- Follow the `goat-orcs` skill (`Search -> Plan -> Edit -> Test -> Escalate/Review`) for multi-step features, refactors, and bug fixes.
 - Skip it for trivial 1–2 line edits or pure Q&A.

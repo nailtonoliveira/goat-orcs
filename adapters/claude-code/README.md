@@ -1,6 +1,6 @@
 # Claude Code Adapter
 
-Installs the Quota Router policy (`CLAUDE.md`), the `goat-router` skill (`~/.claude/skills/goat-router/SKILL.md`), the `PreToolUse` model-tiering hook (`~/.claude/hooks/enforce_subagent_model.py`), and registers the hook automatically in `~/.claude/settings.json`.
+Installs the goat-orcs policy (`CLAUDE.md`), the `goat-orcs` skill (`~/.claude/skills/goat-orcs/SKILL.md`), the `PreToolUse` model-tiering hook (`~/.claude/hooks/enforce_subagent_model.py`), and registers the hook automatically in `~/.claude/settings.json`.
 
 ## Quick Install
 
@@ -8,11 +8,11 @@ Installs the Quota Router policy (`CLAUDE.md`), the `goat-router` skill (`~/.cla
 ./install.sh --claude-code
 ```
 
-The installer automatically merges the Quota Router `PreToolUse` entry into `~/.claude/settings.json`:
+The installer automatically merges the goat-orcs `PreToolUse` entry into `~/.claude/settings.json`:
 - Creates `~/.claude/settings.json` if it does not exist.
 - Creates a non-clobbering `~/.claude/settings.json.bak` backup before modifying an existing file.
 - Preserves all unrelated settings, other hook events, and existing `PreToolUse` hooks.
-- Supports `./install.sh --uninstall --claude-code` (restores `.bak` if present, or strips only the Quota Router entry).
+- Supports `./install.sh --uninstall --claude-code` (restores `.bak` if present, or strips only the goat-orcs entry).
 
 ## Wiring the `PreToolUse` Hook (Manual Reference)
 

@@ -1,4 +1,4 @@
-# Quota Router — Universal Multi-Tier Orchestration Policy
+# goat-orcs — Universal Multi-Tier Orchestration Policy
 
 Optimize AI coding session quota and token cost by preserving prompt cache, offloading heavy exploration to lighter models, running verification deterministically, and escalating to frontier models only on concrete triggers.
 
@@ -24,6 +24,6 @@ Route tasks by cognitive load instead of burning frontier tokens on every step:
   3. Security-critical or concurrency-critical changes.
 - When escalating, pass only **compact failure context** (plan, `git diff`, exact failing error tail) — never raw full logs.
 
-## 4. Staged Multi-Step Workflow (`goat-router`)
-- For non-trivial multi-step coding tasks (`Search -> Plan -> Edit -> Test -> Escalate/Review`), especially when an automated test/build/lint command exists, use the **`goat-router`** skill.
-- Skip `goat-router` for trivial 1–2 line edits, pure Q&A, or simple single-file lookups.
+## 4. Staged Multi-Step Workflow (`goat-orcs`)
+- For non-trivial multi-step coding tasks (`Search -> Plan -> Edit -> Test -> Escalate/Review`), especially when an automated test/build/lint command exists, use the **`goat-orcs`** skill.
+- Skip `goat-orcs` for trivial 1–2 line edits, pure Q&A, or simple single-file lookups.

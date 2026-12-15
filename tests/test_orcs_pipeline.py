@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for goat_pipeline.py (Issue #7 / T5)."""
+"""Comprehensive unit tests for orcs_pipeline.py (Issue #7 / T5)."""
 
 import asyncio
 import importlib.util
@@ -9,7 +9,7 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -18,21 +18,21 @@ PIPELINE_PATH = (
     / "adapters"
     / "antigravity"
     / "skills"
-    / "goat-router"
+    / "goat-orcs"
     / "scripts"
-    / "goat_pipeline.py"
+    / "orcs_pipeline.py"
 )
 
 
-def load_goat_pipeline():
-    spec = importlib.util.spec_from_file_location("goat_pipeline", PIPELINE_PATH)
+def load_orcs_pipeline():
+    spec = importlib.util.spec_from_file_location("orcs_pipeline", PIPELINE_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec is not None and spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
 
-goat_pipeline = load_goat_pipeline()
+orcs_pipeline = load_orcs_pipeline()
 
 
 class StubWorker:
@@ -43,9 +43,9 @@ class StubWorker:
 
     async def __call__(self, prompt: str, schema: dict) -> dict:
         self.harness.worker_turns.append((prompt, schema))
-        if schema is goat_pipeline.PLAN_SCHEMA:
+        if schema is orcs_pipeline.PLAN_SCHEMA:
             return self.harness.plan_res
-        if schema is goat_pipeline.EDIT_SCHEMA:
+        if schema is orcs_pipeline.EDIT_SCHEMA:
             idx = min(self.harness.edit_index, len(self.harness.edit_responses) - 1)
             self.harness.edit_index += 1
             return self.harness.edit_responses[idx]
@@ -106,13 +106,13 @@ class StubAgentHarness:
             return StubWorker(self)
 
         async def _respond() -> dict:
-            if schema is goat_pipeline.SEARCH_SCHEMA:
+            if schema is orcs_pipeline.SEARCH_SCHEMA:
                 return self.search_res
-            if schema is goat_pipeline.PLAN_SCHEMA:
+            if schema is orcs_pipeline.PLAN_SCHEMA:
                 return self.plan_res
-            if schema is goat_pipeline.FIX_SCHEMA:
+            if schema is orcs_pipeline.FIX_SCHEMA:
                 return self.fix_res
-            if schema is goat_pipeline.REVIEW_SCHEMA:
+            if schema is orcs_pipeline.REVIEW_SCHEMA:
                 return self.review_res
             raise AssertionError(f"Unexpected agent schema: {schema}")
 
@@ -121,7 +121,7 @@ class StubAgentHarness:
     async def run(self, workflow_args: dict[str, Any]) -> tuple[dict, str]:
         buf = io.StringIO()
         with redirect_stdout(buf):
-            report = await goat_pipeline.run_pipeline(
+            report = await orcs_pipeline.run_pipeline(
                 workflow_args=workflow_args,
                 agent_fn=self.agent,
                 phase_fn=self.phases.append,
@@ -130,23 +130,23 @@ class StubAgentHarness:
         return report, buf.getvalue()
 
 
-class TestGoatPipelineHelpers(unittest.TestCase):
+class TestOrcsPipelineHelpers(unittest.TestCase):
     def test_truncate_output_combines_and_truncates(self) -> None:
-        self.assertEqual(goat_pipeline._truncate_output("out", "err", 50), "out\nerr")
-        truncated = goat_pipeline._truncate_output("a" * 20, "b" * 10, 12)
+        self.assertEqual(orcs_pipeline._truncate_output("out", "err", 50), "out\nerr")
+        truncated = orcs_pipeline._truncate_output("a" * 20, "b" * 10, 12)
         self.assertEqual(truncated, "...[truncated]\na\n" + "b" * 10)
         self.assertEqual(len(truncated), len("...[truncated]\n") + 12)
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_argv_empty_and_oserror_and_env(self, mock_run: MagicMock) -> None:
-        self.assertEqual(goat_pipeline.run_argv([]), (2, "Empty command"))
-        self.assertEqual(goat_pipeline.run_argv([""]), (2, "Empty command"))
+        self.assertEqual(orcs_pipeline.run_argv([]), (2, "Empty command"))
+        self.assertEqual(orcs_pipeline.run_argv([""]), (2, "Empty command"))
         mock_run.assert_not_called()
 
         mock_run.return_value = subprocess.CompletedProcess(
             args=["echo", "hi"], returncode=0, stdout="hi\n", stderr=""
         )
-        rc, out = goat_pipeline.run_argv(["echo", "hi"], timeout=15)
+        rc, out = orcs_pipeline.run_argv(["echo", "hi"], timeout=15)
         self.assertEqual((rc, out), (0, "hi"))
         _, kwargs = mock_run.call_args
         self.assertEqual(kwargs["env"]["CI"], "true")
@@ -154,22 +154,22 @@ class TestGoatPipelineHelpers(unittest.TestCase):
         self.assertFalse(kwargs["shell"])
 
         mock_run.side_effect = OSError("permission denied")
-        rc, out = goat_pipeline.run_argv(["echo", "hi"])
+        rc, out = orcs_pipeline.run_argv(["echo", "hi"])
         self.assertEqual(rc, 2)
         self.assertIn("Failed to execute command", out)
 
-    @patch.object(goat_pipeline.subprocess, "run")
+    @patch.object(orcs_pipeline.subprocess, "run")
     def test_run_shell_accepts_sequence_and_string(self, mock_run: MagicMock) -> None:
         mock_run.return_value = subprocess.CompletedProcess(
             args=["pytest", "-q"], returncode=0, stdout="ok", stderr=""
         )
-        rc, out = goat_pipeline.run_shell(["pytest", "-q"])
+        rc, out = orcs_pipeline.run_shell(["pytest", "-q"])
         self.assertEqual((rc, out), (0, "ok"))
         self.assertEqual(mock_run.call_args.args[0], ["pytest", "-q"])
 
     def test_run_pipeline_missing_primitives_raises_runtime_error(self) -> None:
         with self.assertRaises(RuntimeError):
-            asyncio.run(goat_pipeline.run_pipeline(workflow_args={"task": "x"}))
+            asyncio.run(orcs_pipeline.run_pipeline(workflow_args={"task": "x"}))
 
     def test_run_pipeline_missing_task_raises_value_error(self) -> None:
         harness = StubAgentHarness()
@@ -181,11 +181,11 @@ class TestGoatPipelineHelpers(unittest.TestCase):
 
 class TestRunPipelineFlows(unittest.TestCase):
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "collect_git_diff",
         return_value="diff --git a/app.py b/app.py\n+x = 1",
     )
-    @patch.object(goat_pipeline, "run_shell", return_value=(0, "Ran 3 tests\nOK"))
+    @patch.object(orcs_pipeline, "run_shell", return_value=(0, "Ran 3 tests\nOK"))
     def test_happy_path_search_plan_edit_test_review(
         self, mock_shell: MagicMock, mock_collect_diff: MagicMock
     ) -> None:
@@ -251,8 +251,8 @@ class TestRunPipelineFlows(unittest.TestCase):
                     }
                 )
                 with (
-                    patch.object(goat_pipeline, "run_shell", return_value=(0, "ok")),
-                    patch.object(goat_pipeline, "collect_git_diff", return_value=""),
+                    patch.object(orcs_pipeline, "run_shell", return_value=(0, "ok")),
+                    patch.object(orcs_pipeline, "collect_git_diff", return_value=""),
                 ):
                     report, _ = asyncio.run(
                         harness.run(
@@ -271,15 +271,15 @@ class TestRunPipelineFlows(unittest.TestCase):
                     c
                     for c in harness.agent_calls
                     if c["kwargs"].get("model") == "pro"
-                    and c["kwargs"].get("schema") is goat_pipeline.PLAN_SCHEMA
+                    and c["kwargs"].get("schema") is orcs_pipeline.PLAN_SCHEMA
                 ]
                 self.assertEqual(len(pro_plan_calls), 1)
                 self.assertEqual(len(harness.worker_turns), 1)
-                self.assertIs(harness.worker_turns[0][1], goat_pipeline.EDIT_SCHEMA)
+                self.assertIs(harness.worker_turns[0][1], orcs_pipeline.EDIT_SCHEMA)
                 self.assertIn("Implement this plan carefully.", harness.worker_turns[0][0])
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
-    @patch.object(goat_pipeline, "run_shell", return_value=(0, "ok"))
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "run_shell", return_value=(0, "ok"))
     def test_standard_complexity_keeps_plan_on_pinned_flash(
         self, _mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -314,9 +314,9 @@ class TestRunPipelineFlows(unittest.TestCase):
         )
         self.assertEqual(report_std["trace"]["models_used"]["plan"], "flash (pinned)")
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "run_shell",
         side_effect=[(1, "AssertionError"), (0, "All tests passed")],
     )
@@ -347,9 +347,9 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertEqual(mock_shell.call_count, 2)
         self.assertEqual(len(harness.worker_turns), 3)  # Plan + Edit + 1 Flash retry
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py\n-1\n+2")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py\n-1\n+2")
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "run_shell",
         side_effect=[
             (1, "initial failure"),
@@ -391,9 +391,9 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertEqual(report["trace"]["changed_files"], ["a.py", "c.py"])
         self.assertEqual(mock_shell.call_count, 3)
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="diff --git a/a.py b/a.py")
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "run_shell",
         side_effect=[
             (1, "initial failure"),
@@ -428,8 +428,8 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertEqual(report["test"]["output_tail"], "post-escalation still failing")
         self.assertEqual(mock_shell.call_count, 3)
 
-    @patch.object(goat_pipeline, "collect_git_diff")
-    @patch.object(goat_pipeline, "run_shell")
+    @patch.object(orcs_pipeline, "collect_git_diff")
+    @patch.object(orcs_pipeline, "run_shell")
     def test_allow_edit_false_dry_run_stops_after_plan(
         self, mock_shell: MagicMock, mock_collect_diff: MagicMock
     ) -> None:
@@ -458,9 +458,9 @@ class TestRunPipelineFlows(unittest.TestCase):
         mock_shell.assert_not_called()
         mock_collect_diff.assert_not_called()
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "run_shell",
         side_effect=[
             (124, "Command timed out after 180s"),
@@ -490,14 +490,14 @@ class TestRunPipelineFlows(unittest.TestCase):
         escalate_calls = [
             c
             for c in harness.agent_calls
-            if c["kwargs"].get("schema") is goat_pipeline.FIX_SCHEMA
+            if c["kwargs"].get("schema") is orcs_pipeline.FIX_SCHEMA
         ]
         self.assertEqual(len(escalate_calls), 1)
         self.assertIn("(exit 124)", escalate_calls[0]["prompt"])
         self.assertEqual(mock_shell.call_count, 2)
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="diff --git a/x b/x\n+1")
-    @patch.object(goat_pipeline, "run_shell", return_value=(0, "ok"))
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="diff --git a/x b/x\n+1")
+    @patch.object(orcs_pipeline, "run_shell", return_value=(0, "ok"))
     def test_run_diff_review_false_skips_review(
         self, _mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -516,8 +516,8 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertIsNone(report["review"])
         self.assertNotIn("review", report["trace"]["models_used"])
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="   \n")
-    @patch.object(goat_pipeline, "run_shell", return_value=(0, "ok"))
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="   \n")
+    @patch.object(orcs_pipeline, "run_shell", return_value=(0, "ok"))
     def test_empty_diff_skips_review(
         self, _mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -536,8 +536,8 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertIsNone(report["review"])
         self.assertNotIn("review", report["trace"]["models_used"])
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
-    @patch.object(goat_pipeline, "run_shell", return_value=(0, "2 passed"))
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "run_shell", return_value=(0, "2 passed"))
     def test_allow_suggested_test_cmd_valid_runner_executes_test(
         self, mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -566,8 +566,8 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertTrue(report["trace"]["test_passed"])
         mock_shell.assert_called_once_with("pytest -q tests/test_app.py")
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
-    @patch.object(goat_pipeline, "run_shell")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "run_shell")
     def test_allow_suggested_test_cmd_invalid_runner_logs_warning_and_skips(
         self, mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -602,8 +602,8 @@ class TestRunPipelineFlows(unittest.TestCase):
                 )
                 mock_shell.assert_not_called()
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
-    @patch.object(goat_pipeline, "run_shell")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "run_shell")
     def test_empty_test_cmd_without_suggestion_reports_unverified(
         self, mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -632,8 +632,8 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertEqual(report["test"]["reason"], "No test_cmd provided")
         mock_shell.assert_not_called()
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
-    @patch.object(goat_pipeline, "run_shell")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "run_shell")
     def test_blocked_suggested_test_cmd_reports_unverified_with_opt_in_reason(
         self, mock_shell: MagicMock, _mock_collect_diff: MagicMock
     ) -> None:
@@ -662,9 +662,9 @@ class TestRunPipelineFlows(unittest.TestCase):
         self.assertIn("allow_suggested_test_cmd is False", report["test"]["reason"])
         mock_shell.assert_not_called()
 
-    @patch.object(goat_pipeline, "collect_git_diff", return_value="")
+    @patch.object(orcs_pipeline, "collect_git_diff", return_value="")
     @patch.object(
-        goat_pipeline,
+        orcs_pipeline,
         "run_shell",
         return_value=(127, "Command not found: missing-runner"),
     )
@@ -695,7 +695,7 @@ class TestCollectGitDiff(unittest.TestCase):
     @staticmethod
     def _sanitized_git_env() -> dict[str, str]:
         env = os.environ.copy()
-        for var in goat_pipeline.GIT_ENV_OVERRIDES:
+        for var in orcs_pipeline.GIT_ENV_OVERRIDES:
             env.pop(var, None)
         return env
 
@@ -743,7 +743,7 @@ class TestCollectGitDiff(unittest.TestCase):
             )
             (repo_dir / "ignored.log").write_text("ignore me\n", encoding="utf-8")
 
-            diff = goat_pipeline.collect_git_diff(cwd=str(repo_dir))
+            diff = orcs_pipeline.collect_git_diff(cwd=str(repo_dir))
 
             self.assertIn("diff --git a/tracked.py b/tracked.py", diff)
             self.assertIn("+x = 2", diff)
@@ -780,7 +780,7 @@ class TestCollectGitDiff(unittest.TestCase):
             (repo_dir / "blob.bin").write_bytes(b"\x00\xff\xfe\x80binary")
             (repo_dir / "notes.txt").write_text("hello\n", encoding="utf-8")
 
-            diff = goat_pipeline.collect_git_diff(cwd=str(repo_dir))
+            diff = orcs_pipeline.collect_git_diff(cwd=str(repo_dir))
 
             self.assertIn("+++ b/notes.txt", diff)
             self.assertIn("+hello", diff)
@@ -793,8 +793,8 @@ class TestCollectGitDiff(unittest.TestCase):
 
             (repo_dir / "big.txt").write_text("x" * 500 + "\n", encoding="utf-8")
 
-            self.assertEqual(goat_pipeline.collect_git_diff(max_chars=0, cwd=str(repo_dir)), "")
-            truncated = goat_pipeline.collect_git_diff(max_chars=120, cwd=str(repo_dir))
+            self.assertEqual(orcs_pipeline.collect_git_diff(max_chars=0, cwd=str(repo_dir)), "")
+            truncated = orcs_pipeline.collect_git_diff(max_chars=120, cwd=str(repo_dir))
             self.assertTrue(truncated.startswith("...[truncated]\n"))
             self.assertEqual(len(truncated), len("...[truncated]\n") + 120)
 
@@ -810,7 +810,7 @@ class TestCollectGitDiff(unittest.TestCase):
             secret_file.write_text("TOP_SECRET_OUTSIDE_REPO\n", encoding="utf-8")
             (repo_dir / "leak_link").symlink_to(secret_file)
 
-            diff = goat_pipeline.collect_git_diff(cwd=str(repo_dir))
+            diff = orcs_pipeline.collect_git_diff(cwd=str(repo_dir))
 
             self.assertNotIn("TOP_SECRET_OUTSIDE_REPO", diff)
             self.assertIn("new file mode 120000", diff)
@@ -824,7 +824,7 @@ class TestCollectGitDiff(unittest.TestCase):
 
             (repo_dir / "café notes.txt").write_text("bonjour\n", encoding="utf-8")
 
-            diff = goat_pipeline.collect_git_diff(cwd=str(repo_dir))
+            diff = orcs_pipeline.collect_git_diff(cwd=str(repo_dir))
 
             self.assertIn("+++ b/café notes.txt", diff)
             self.assertIn("+bonjour", diff)
@@ -837,7 +837,7 @@ class TestCollectGitDiff(unittest.TestCase):
             (repo_dir / "a_large.txt").write_text(("a" * 99 + "\n") * 25000, encoding="utf-8")
             (repo_dir / "z_later.txt").write_text("LATER_FILE_SHOULD_NOT_BE_READ\n", encoding="utf-8")
 
-            truncated = goat_pipeline.collect_git_diff(max_chars=300, cwd=str(repo_dir))
+            truncated = orcs_pipeline.collect_git_diff(max_chars=300, cwd=str(repo_dir))
 
             self.assertTrue(truncated.startswith("...[truncated]\n"))
             self.assertEqual(len(truncated), len("...[truncated]\n") + 300)
@@ -853,7 +853,7 @@ class TestCollectGitDiff(unittest.TestCase):
             for idx in range(25):
                 (repo_dir / f"z_binary_artifact_{idx:02d}.bin").write_bytes(b"\x00\xff")
 
-            diff = goat_pipeline.collect_git_diff(max_chars=150, cwd=str(repo_dir))
+            diff = orcs_pipeline.collect_git_diff(max_chars=150, cwd=str(repo_dir))
 
             self.assertIn("+++ b/a_small.txt", diff)
             self.assertIn("+hi", diff)
@@ -879,7 +879,7 @@ class TestCollectGitDiff(unittest.TestCase):
                     "GIT_WORK_TREE": str(repo_a),
                 },
             ):
-                diff = goat_pipeline.collect_git_diff(cwd=str(repo_b))
+                diff = orcs_pipeline.collect_git_diff(cwd=str(repo_b))
 
             self.assertIn("+x = 2", diff)
             self.assertIn("+++ b/b_only.txt", diff)
@@ -898,7 +898,7 @@ class TestCollectGitDiff(unittest.TestCase):
                 os.chdir(repo_dir)
                 try:
                     review_harness = StubAgentHarness()
-                    with patch.object(goat_pipeline, "run_shell", return_value=(0, "ok")):
+                    with patch.object(orcs_pipeline, "run_shell", return_value=(0, "ok")):
                         review_report, _ = asyncio.run(
                             review_harness.run({"task": "Add constant", "test_cmd": "pytest -q"})
                         )
@@ -906,7 +906,7 @@ class TestCollectGitDiff(unittest.TestCase):
                     review_calls = [
                         c
                         for c in review_harness.agent_calls
-                        if c["kwargs"].get("schema") is goat_pipeline.REVIEW_SCHEMA
+                        if c["kwargs"].get("schema") is orcs_pipeline.REVIEW_SCHEMA
                     ]
                     self.assertEqual(len(review_calls), 1)
                     self.assertIn("--- /dev/null", review_calls[0]["prompt"])
@@ -915,7 +915,7 @@ class TestCollectGitDiff(unittest.TestCase):
 
                     esc_harness = StubAgentHarness()
                     with patch.object(
-                        goat_pipeline,
+                        orcs_pipeline,
                         "run_shell",
                         side_effect=[(1, "AssertionError"), (0, "passed")],
                     ):
@@ -926,7 +926,7 @@ class TestCollectGitDiff(unittest.TestCase):
                     fix_calls = [
                         c
                         for c in esc_harness.agent_calls
-                        if c["kwargs"].get("schema") is goat_pipeline.FIX_SCHEMA
+                        if c["kwargs"].get("schema") is orcs_pipeline.FIX_SCHEMA
                     ]
                     self.assertEqual(len(fix_calls), 1)
                     self.assertIn("--- /dev/null", fix_calls[0]["prompt"])
@@ -944,6 +944,87 @@ class TestCollectGitDiff(unittest.TestCase):
                 text=True,
             )
             self.assertIn("?? untracked_fix.py", status.stdout.splitlines())
+
+
+class TestOrcsPipelineTiersEnv(unittest.TestCase):
+    @staticmethod
+    def _write_tiers(path: pathlib.Path, prefix: str) -> dict[str, str]:
+        payload = {
+            "antigravity": {
+                "lightweight": f"{prefix}-lite",
+                "standard": f"{prefix}-std",
+                "heavy": f"{prefix}-heavy",
+            }
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return payload["antigravity"]
+
+    def test_goat_orcs_tiers_file_valid_is_silent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tiers_path = pathlib.Path(tmp) / "tiers.json"
+            expected = self._write_tiers(tiers_path, "new")
+            stderr_buf = io.StringIO()
+            with (
+                patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(tiers_path)}, clear=True),
+                redirect_stderr(stderr_buf),
+            ):
+                resolved = orcs_pipeline.load_tiers("antigravity")
+            self.assertEqual(resolved, expected)
+            self.assertEqual(stderr_buf.getvalue(), "")
+
+    def test_goat_orcs_tiers_file_missing_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = pathlib.Path(tmp) / "missing.json"
+            with patch.dict(os.environ, {"GOAT_ORCS_TIERS_FILE": str(missing)}, clear=True):
+                with self.assertRaisesRegex(FileNotFoundError, "GOAT_ORCS_TIERS_FILE"):
+                    orcs_pipeline.load_tiers("antigravity")
+
+    def test_quota_router_tiers_file_fallback_warns_to_stderr(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tiers_path = pathlib.Path(tmp) / "legacy_tiers.json"
+            expected = self._write_tiers(tiers_path, "legacy")
+            stderr_buf = io.StringIO()
+            with (
+                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(tiers_path)}, clear=True),
+                redirect_stderr(stderr_buf),
+            ):
+                resolved = orcs_pipeline.load_tiers("antigravity")
+            self.assertEqual(resolved, expected)
+            err = stderr_buf.getvalue()
+            self.assertIn("QUOTA_ROUTER_TIERS_FILE is deprecated", err)
+            self.assertIn("GOAT_ORCS_TIERS_FILE", err)
+
+    def test_quota_router_tiers_file_missing_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = pathlib.Path(tmp) / "missing_legacy.json"
+            with (
+                patch.dict(os.environ, {"QUOTA_ROUTER_TIERS_FILE": str(missing)}, clear=True),
+                redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "QUOTA_ROUTER_TIERS_FILE"):
+                    orcs_pipeline.load_tiers("antigravity")
+
+    def test_both_tiers_env_vars_set_prefers_goat_orcs_silently(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            new_path = pathlib.Path(tmp) / "new.json"
+            legacy_path = pathlib.Path(tmp) / "legacy.json"
+            expected_new = self._write_tiers(new_path, "new")
+            self._write_tiers(legacy_path, "legacy")
+            stderr_buf = io.StringIO()
+            with (
+                patch.dict(
+                    os.environ,
+                    {
+                        "GOAT_ORCS_TIERS_FILE": str(new_path),
+                        "QUOTA_ROUTER_TIERS_FILE": str(legacy_path),
+                    },
+                    clear=True,
+                ),
+                redirect_stderr(stderr_buf),
+            ):
+                resolved = orcs_pipeline.load_tiers("antigravity")
+            self.assertEqual(resolved, expected_new)
+            self.assertEqual(stderr_buf.getvalue(), "")
 
 
 if __name__ == "__main__":

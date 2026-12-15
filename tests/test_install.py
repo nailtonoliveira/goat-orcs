@@ -53,7 +53,7 @@ class TestInstallScript(unittest.TestCase):
     def test_root_version_file_exists_and_matches_installed_destinations(self) -> None:
         self.assertTrue(ROOT_VERSION_FILE.is_file())
         expected_version = ROOT_VERSION_FILE.read_text(encoding="utf-8").strip()
-        self.assertEqual(expected_version, "0.1.0")
+        self.assertEqual(expected_version, "0.2.0")
 
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
@@ -61,10 +61,10 @@ class TestInstallScript(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
 
             installed_version_paths = [
-                home / ".gemini" / "config" / "plugins" / "quota-router" / "VERSION",
-                home / ".claude" / "skills" / "goat-router" / "VERSION",
-                home / ".codex" / "skills" / "goat-router" / "VERSION",
-                home / ".config" / "opencode" / "skills" / "goat-router" / "VERSION",
+                home / ".gemini" / "config" / "plugins" / "goat-orcs" / "VERSION",
+                home / ".claude" / "skills" / "goat-orcs" / "VERSION",
+                home / ".codex" / "skills" / "goat-orcs" / "VERSION",
+                home / ".config" / "opencode" / "skills" / "goat-orcs" / "VERSION",
             ]
             for vpath in installed_version_paths:
                 self.assertTrue(vpath.is_file(), f"Missing VERSION file: {vpath}")
@@ -94,7 +94,7 @@ class TestInstallScript(unittest.TestCase):
             original_opencode = "# Existing OpenCode Rules\n"
             opencode_agents.write_text(original_opencode, encoding="utf-8")
 
-            agy_custom = home / ".gemini" / "config" / "plugins" / "quota-router" / "custom.txt"
+            agy_custom = home / ".gemini" / "config" / "plugins" / "goat-orcs" / "custom.txt"
             agy_custom.parent.mkdir(parents=True, exist_ok=True)
             agy_custom.write_text("user plugin file\n", encoding="utf-8")
 
@@ -116,7 +116,7 @@ class TestInstallScript(unittest.TestCase):
             # --check verifies installation and version
             proc_check = self.run_installer("--check", home=home)
             self.assertEqual(proc_check.returncode, 0, proc_check.stdout + proc_check.stderr)
-            self.assertIn("0.1.0", proc_check.stdout)
+            self.assertIn("0.2.0", proc_check.stdout)
 
             # --uninstall restores backups and removes installed plugin/skill files
             proc_uninstall = self.run_installer("--uninstall", "--all", home=home)
@@ -132,10 +132,10 @@ class TestInstallScript(unittest.TestCase):
             self.assertFalse(pathlib.Path(str(codex_agents) + ".bak").exists())
             self.assertFalse(pathlib.Path(str(opencode_agents) + ".bak").exists())
             self.assertFalse(pathlib.Path(str(claude_hook) + ".bak").exists())
-            self.assertFalse((home / ".claude" / "skills" / "goat-router").exists())
-            self.assertFalse((home / ".codex" / "skills" / "goat-router").exists())
-            self.assertFalse((home / ".config" / "opencode" / "skills" / "goat-router").exists())
-            self.assertFalse((home / ".gemini" / "config" / "plugins" / "quota-router" / "VERSION").exists())
+            self.assertFalse((home / ".claude" / "skills" / "goat-orcs").exists())
+            self.assertFalse((home / ".codex" / "skills" / "goat-orcs").exists())
+            self.assertFalse((home / ".config" / "opencode" / "skills" / "goat-orcs").exists())
+            self.assertFalse((home / ".gemini" / "config" / "plugins" / "goat-orcs" / "VERSION").exists())
 
             # --check fails after uninstall
             proc_check_after = self.run_installer("--check", "--all", home=home)
@@ -163,7 +163,7 @@ class TestInstallScript(unittest.TestCase):
 
             self.assertFalse((home / ".claude" / "CLAUDE.md").exists())
             self.assertFalse((home / ".config" / "opencode" / "AGENTS.md").exists())
-            self.assertFalse((home / ".gemini" / "config" / "plugins" / "quota-router").exists())
+            self.assertFalse((home / ".gemini" / "config" / "plugins" / "goat-orcs").exists())
             self.assertEqual(codex_agents.read_text(encoding="utf-8"), "# Post-install user rule\n")
 
     def test_dry_run_install_and_uninstall_do_not_modify_disk(self) -> None:
@@ -232,10 +232,10 @@ class TestInstallScript(unittest.TestCase):
 
             real = self.run_installer("--codex", home=home, script=repo_copy / "install.sh")
             self.assertEqual(real.returncode, 0, real.stderr)
-            self.assertEqual((repo_copy / "VERSION").read_text(encoding="utf-8").strip(), "0.1.0")
+            self.assertEqual((repo_copy / "VERSION").read_text(encoding="utf-8").strip(), "0.2.0")
             self.assertEqual(
-                (home / ".codex" / "skills" / "goat-router" / "VERSION").read_text(encoding="utf-8").strip(),
-                "0.1.0",
+                (home / ".codex" / "skills" / "goat-orcs" / "VERSION").read_text(encoding="utf-8").strip(),
+                "0.2.0",
             )
 
     def test_python_version_validation_rejects_old_python(self) -> None:
@@ -607,6 +607,164 @@ class TestInstallScript(unittest.TestCase):
             )
             check_proc = self.run_installer("--check", "--claude-code", home=home)
             self.assertEqual(check_proc.returncode, 0, check_proc.stdout + check_proc.stderr)
+
+    @staticmethod
+    def _seed_v010_install(home: pathlib.Path) -> None:
+        legacy_agy = home / ".gemini" / "config" / "plugins" / "quota-router"
+        legacy_agy.mkdir(parents=True, exist_ok=True)
+        (legacy_agy / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+        (legacy_agy / "custom_v010.txt").write_text("v0.1.0 plugin\n", encoding="utf-8")
+
+        for legacy_skill in (
+            home / ".claude" / "skills" / "goat-router",
+            home / ".codex" / "skills" / "goat-router",
+            home / ".config" / "opencode" / "skills" / "goat-router",
+        ):
+            legacy_skill.mkdir(parents=True, exist_ok=True)
+            (legacy_skill / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+            (legacy_skill / "SKILL.md").write_text("legacy skill\n", encoding="utf-8")
+
+        hooks_dir = home / ".claude" / "hooks"
+        hooks_dir.mkdir(parents=True, exist_ok=True)
+        (hooks_dir / "enforce_subagent_model.py").write_text("# legacy hook\n", encoding="utf-8")
+        (hooks_dir / "tiers.json").write_text("{}\n", encoding="utf-8")
+
+        settings_data = {
+            "hooks": {
+                "PreToolUse": [
+                    {
+                        "matcher": "Agent|Task",
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": "python3 ~/.claude/hooks/enforce_subagent_model.py",
+                            }
+                        ],
+                    }
+                ]
+            }
+        }
+        (home / ".claude" / "settings.json").write_text(
+            json.dumps(settings_data, indent=2) + "\n", encoding="utf-8"
+        )
+
+        legacy_block = (
+            "<!-- quota-router:start -->\n"
+            "# Legacy Policy\n"
+            "<!-- quota-router:end -->\n"
+        )
+        for policy_path, header in (
+            (home / ".claude" / "CLAUDE.md", "# User Claude Rules\n\n"),
+            (home / ".codex" / "AGENTS.md", "# User Codex Rules\n\n"),
+            (home / ".config" / "opencode" / "AGENTS.md", "# User OpenCode Rules\n\n"),
+        ):
+            policy_path.parent.mkdir(parents=True, exist_ok=True)
+            policy_path.write_text(header + legacy_block, encoding="utf-8")
+
+    def test_v010_to_v020_migration_dry_run_install_check_and_uninstall(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+            self._seed_v010_install(home)
+
+            # --check detects pending legacy migration
+            check_legacy = self.run_installer("--check", home=home)
+            self.assertNotEqual(check_legacy.returncode, 0)
+            self.assertIn("pending migration", check_legacy.stdout)
+
+            # --all --dry-run does not modify files or delete legacy folders
+            before_dry = snapshot_tree(home)
+            dry_migrate = self.run_installer("--all", "--dry-run", home=home)
+            self.assertEqual(dry_migrate.returncode, 0, dry_migrate.stderr)
+            self.assertIn("[dry-run]", dry_migrate.stdout)
+            self.assertEqual(snapshot_tree(home), before_dry)
+
+            # --all creates .bak backups, removes legacy folders, installs goat-orcs,
+            # replaces legacy markers without duplicates, and keeps single Claude hook
+            migrate = self.run_installer("--all", home=home)
+            self.assertEqual(migrate.returncode, 0, migrate.stderr)
+
+            legacy_dirs = [
+                home / ".gemini" / "config" / "plugins" / "quota-router",
+                home / ".claude" / "skills" / "goat-router",
+                home / ".codex" / "skills" / "goat-router",
+                home / ".config" / "opencode" / "skills" / "goat-router",
+            ]
+            for legacy_dir in legacy_dirs:
+                self.assertFalse(legacy_dir.exists(), f"Legacy dir should be removed: {legacy_dir}")
+                self.assertTrue(
+                    pathlib.Path(str(legacy_dir) + ".bak").is_dir(),
+                    f"Missing migration backup for {legacy_dir}",
+                )
+
+            for vpath in (
+                home / ".gemini" / "config" / "plugins" / "goat-orcs" / "VERSION",
+                home / ".claude" / "skills" / "goat-orcs" / "VERSION",
+                home / ".codex" / "skills" / "goat-orcs" / "VERSION",
+                home / ".config" / "opencode" / "skills" / "goat-orcs" / "VERSION",
+            ):
+                self.assertTrue(vpath.is_file(), f"Missing migrated VERSION: {vpath}")
+                self.assertEqual(vpath.read_text(encoding="utf-8").strip(), "0.2.0")
+
+            for policy_path, expected_user_header in (
+                (home / ".claude" / "CLAUDE.md", "# User Claude Rules"),
+                (home / ".codex" / "AGENTS.md", "# User Codex Rules"),
+                (home / ".config" / "opencode" / "AGENTS.md", "# User OpenCode Rules"),
+            ):
+                content = policy_path.read_text(encoding="utf-8")
+                self.assertIn(expected_user_header, content)
+                self.assertEqual(content.count("<!-- goat-orcs:start -->"), 1)
+                self.assertEqual(content.count("<!-- goat-orcs:end -->"), 1)
+                self.assertNotIn("<!-- quota-router:start -->", content)
+                self.assertNotIn("<!-- quota-router:end -->", content)
+
+            settings_data = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(settings_data["hooks"]["PreToolUse"]), 1)
+            self.assertEqual(
+                settings_data["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+                "python3 ~/.claude/hooks/enforce_subagent_model.py",
+            )
+
+            # --check passes cleanly after migration
+            check_after = self.run_installer("--check", home=home)
+            self.assertEqual(check_after.returncode, 0, check_after.stdout + check_after.stderr)
+            self.assertIn("0.2.0", check_after.stdout)
+
+            # --uninstall --all removes goat-orcs paths and strips managed markers
+            uninstall = self.run_installer("--uninstall", "--all", home=home)
+            self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+            for new_dir in (
+                home / ".gemini" / "config" / "plugins" / "goat-orcs",
+                home / ".claude" / "skills" / "goat-orcs",
+                home / ".codex" / "skills" / "goat-orcs",
+                home / ".config" / "opencode" / "skills" / "goat-orcs",
+            ):
+                self.assertFalse(new_dir.exists())
+
+    def test_uninstall_removes_unmigrated_v010_legacy_paths_and_markers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+            self._seed_v010_install(home)
+
+            uninstall = self.run_installer("--uninstall", "--all", home=home)
+            self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+
+            for legacy_dir in (
+                home / ".gemini" / "config" / "plugins" / "quota-router",
+                home / ".claude" / "skills" / "goat-router",
+                home / ".codex" / "skills" / "goat-router",
+                home / ".config" / "opencode" / "skills" / "goat-router",
+            ):
+                self.assertFalse(legacy_dir.exists())
+
+            for policy_path, expected_user_header in (
+                (home / ".claude" / "CLAUDE.md", "# User Claude Rules\n"),
+                (home / ".codex" / "AGENTS.md", "# User Codex Rules\n"),
+                (home / ".config" / "opencode" / "AGENTS.md", "# User OpenCode Rules\n"),
+            ):
+                text = policy_path.read_text(encoding="utf-8")
+                self.assertEqual(text, expected_user_header)
+                self.assertNotIn("<!-- quota-router:start -->", text)
+                self.assertNotIn("<!-- goat-orcs:start -->", text)
 
 
 if __name__ == "__main__":
