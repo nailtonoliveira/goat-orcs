@@ -97,8 +97,11 @@ class TestReadmeCompliance(unittest.TestCase):
             self.texts["README.md"],
             r"(?m)^# goat-orcs — Smart Quota & Multi-Agent Orchestrator$",
         )
+        version_text = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(version_text, r"^\d+\.\d+\.\d+$")
+
         self.assertIn("formerly Quota Router", self.texts["README.md"])
-        self.assertIn("v0.2.0", self.texts["README.md"])
+        self.assertIn(f"v{version_text}", self.texts["README.md"])
         self.assertNotIn("for release v0.1.0", self.texts["README.md"])
 
         self.assertRegex(
@@ -106,14 +109,11 @@ class TestReadmeCompliance(unittest.TestCase):
             r"(?m)^# goat-orcs — Orquestração inteligente de cota e agentes de IA$",
         )
         self.assertIn("anteriormente Quota Router", self.texts["README.pt-BR.md"])
-        self.assertIn("v0.2.0", self.texts["README.pt-BR.md"])
+        self.assertIn(f"v{version_text}", self.texts["README.pt-BR.md"])
         self.assertNotIn("para a release v0.1.0", self.texts["README.pt-BR.md"])
 
-        version_text = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertEqual(version_text, "0.2.0")
-
         changelog_text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertIn("## [0.2.0] -", changelog_text)
+        self.assertIn(f"## [{version_text}] -", changelog_text)
         for token in (
             "nailtonoliveira/goat-orcs",
             "orcs_pipeline.py",

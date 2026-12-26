@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+### Fixed
+- **Antigravity Pipeline Event Loop (`#55`):** Fixed `orcs_pipeline.py` to run the workflow coroutine to completion when invoked inside an already-active asyncio event loop, with regression tests in `tests/test_orcs_pipeline.py`.
+
+### Changed
+- **Documentation & Brand Assets (`#53`, `#54`):** Added the `goat-orcs` banner to `README.md` and `README.pt-BR.md` and cleaned up unused PNG brand assets.
+
 ## [0.2.0] - 2026-12-14
 
 ### Changed

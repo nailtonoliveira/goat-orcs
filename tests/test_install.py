@@ -53,7 +53,7 @@ class TestInstallScript(unittest.TestCase):
     def test_root_version_file_exists_and_matches_installed_destinations(self) -> None:
         self.assertTrue(ROOT_VERSION_FILE.is_file())
         expected_version = ROOT_VERSION_FILE.read_text(encoding="utf-8").strip()
-        self.assertEqual(expected_version, "0.2.0")
+        self.assertEqual(expected_version, "0.2.1")
 
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
@@ -116,7 +116,7 @@ class TestInstallScript(unittest.TestCase):
             # --check verifies installation and version
             proc_check = self.run_installer("--check", home=home)
             self.assertEqual(proc_check.returncode, 0, proc_check.stdout + proc_check.stderr)
-            self.assertIn("0.2.0", proc_check.stdout)
+            self.assertIn(ROOT_VERSION_FILE.read_text(encoding="utf-8").strip(), proc_check.stdout)
 
             # --uninstall restores backups and removes installed plugin/skill files
             proc_uninstall = self.run_installer("--uninstall", "--all", home=home)
@@ -232,10 +232,11 @@ class TestInstallScript(unittest.TestCase):
 
             real = self.run_installer("--codex", home=home, script=repo_copy / "install.sh")
             self.assertEqual(real.returncode, 0, real.stderr)
-            self.assertEqual((repo_copy / "VERSION").read_text(encoding="utf-8").strip(), "0.2.0")
+            expected_version = ROOT_VERSION_FILE.read_text(encoding="utf-8").strip()
+            self.assertEqual((repo_copy / "VERSION").read_text(encoding="utf-8").strip(), expected_version)
             self.assertEqual(
                 (home / ".codex" / "skills" / "goat-orcs" / "VERSION").read_text(encoding="utf-8").strip(),
-                "0.2.0",
+                expected_version,
             )
 
     def test_python_version_validation_rejects_old_python(self) -> None:
@@ -696,6 +697,7 @@ class TestInstallScript(unittest.TestCase):
                     f"Missing migration backup for {legacy_dir}",
                 )
 
+            expected_version = ROOT_VERSION_FILE.read_text(encoding="utf-8").strip()
             for vpath in (
                 home / ".gemini" / "config" / "plugins" / "goat-orcs" / "VERSION",
                 home / ".claude" / "skills" / "goat-orcs" / "VERSION",
@@ -703,7 +705,7 @@ class TestInstallScript(unittest.TestCase):
                 home / ".config" / "opencode" / "skills" / "goat-orcs" / "VERSION",
             ):
                 self.assertTrue(vpath.is_file(), f"Missing migrated VERSION: {vpath}")
-                self.assertEqual(vpath.read_text(encoding="utf-8").strip(), "0.2.0")
+                self.assertEqual(vpath.read_text(encoding="utf-8").strip(), expected_version)
 
             for policy_path, expected_user_header in (
                 (home / ".claude" / "CLAUDE.md", "# User Claude Rules"),
@@ -727,7 +729,7 @@ class TestInstallScript(unittest.TestCase):
             # --check passes cleanly after migration
             check_after = self.run_installer("--check", home=home)
             self.assertEqual(check_after.returncode, 0, check_after.stdout + check_after.stderr)
-            self.assertIn("0.2.0", check_after.stdout)
+            self.assertIn(expected_version, check_after.stdout)
 
             # --uninstall --all removes goat-orcs paths and strips managed markers
             uninstall = self.run_installer("--uninstall", "--all", home=home)
