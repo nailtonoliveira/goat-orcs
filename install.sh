@@ -115,7 +115,7 @@ resolve_version() {
       exit 1
     fi
   else
-    VERSION="0.2.0"
+    VERSION="0.2.1"
     if [[ "$MODE" == "install" ]]; then
       if [[ "$DRY_RUN" == true ]]; then
         echo "[dry-run] create $version_file ($VERSION)"

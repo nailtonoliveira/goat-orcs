@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/nailtonoliveira/goat-orcs/actions/workflows/ci.yml/badge.svg)](https://github.com/nailtonoliveira/goat-orcs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.2.0-green.svg)](https://github.com/nailtonoliveira/goat-orcs/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.1-green.svg)](https://github.com/nailtonoliveira/goat-orcs/releases)
 
 [English](README.md) | **Português (BR)**
 
@@ -117,25 +117,25 @@ Exemplo de fluxo completo `instalar -> verificar -> desinstalar` no terminal:
 ```text
 $ ./install.sh --all --dry-run
 [dry-run] mkdir -p ~/.gemini/config/plugins/goat-orcs/rules ...
-[dry-run] write VERSION (0.2.0) -> ~/.gemini/config/plugins/goat-orcs/VERSION
+[dry-run] write VERSION (0.2.1) -> ~/.gemini/config/plugins/goat-orcs/VERSION
 ...
 
 $ ./install.sh --all
 Installing Antigravity plugin -> ~/.gemini/config/plugins/goat-orcs
-  ✓ Antigravity plugin installed (v0.2.0).
+  ✓ Antigravity plugin installed (v0.2.1).
 Installing Claude Code adapter -> ~/.claude
-  ✓ Claude Code skill, hook, and CLAUDE.md policy installed (v0.2.0).
+  ✓ Claude Code skill, hook, and CLAUDE.md policy installed (v0.2.1).
 Installing Codex CLI adapter -> ~/.codex
-  ✓ Codex CLI skill and AGENTS.md policy installed (v0.2.0).
+  ✓ Codex CLI skill and AGENTS.md policy installed (v0.2.1).
 Installing OpenCode adapter -> ~/.config/opencode
-  ✓ OpenCode skill and AGENTS.md policy installed (v0.2.0).
+  ✓ OpenCode skill and AGENTS.md policy installed (v0.2.1).
 
 $ ./install.sh --check
-Checking goat-orcs installation (expected version: 0.2.0)...
-  ✓ antigravity: installed (version 0.2.0)
-  ✓ claude-code: installed (version 0.2.0)
-  ✓ codex: installed (version 0.2.0)
-  ✓ opencode: installed (version 0.2.0)
+Checking goat-orcs installation (expected version: 0.2.1)...
+  ✓ antigravity: installed (version 0.2.1)
+  ✓ claude-code: installed (version 0.2.1)
+  ✓ codex: installed (version 0.2.1)
+  ✓ opencode: installed (version 0.2.1)
 
 $ ./install.sh --uninstall --all
 Uninstalling Antigravity plugin -> ~/.gemini/config/plugins/goat-orcs
