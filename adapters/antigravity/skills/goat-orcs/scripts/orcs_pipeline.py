@@ -1,6 +1,7 @@
 """goat-orcs dynamic workflow: Search -> Plan -> Edit -> Test -> Escalate/Review."""
 
 import asyncio
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -8,7 +9,8 @@ import re
 import shlex
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Coroutine, Sequence
+from typing import Any
 
 SEARCH_SCHEMA = {
     "type": "object",
@@ -925,10 +927,38 @@ async def run_pipeline(
     return final_report
 
 
+def _run_on_running_loop(
+    loop: asyncio.AbstractEventLoop,
+    coro: Coroutine[Any, Any, Any],
+) -> Any:
+    """Run a coroutine to completion on an already-running event loop."""
+    if not hasattr(loop, "_run_once"):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            return executor.submit(asyncio.run, coro).result()
+
+    current = asyncio.current_task(loop)
+    task = loop.create_task(coro)
+    leave_task = getattr(asyncio.tasks, "_leave_task", None)
+    enter_task = getattr(asyncio.tasks, "_enter_task", None)
+    left = False
+    if current is not None and leave_task is not None and enter_task is not None:
+        leave_task(loop, current)
+        left = True
+    try:
+        while not task.done():
+            if loop.is_closed():
+                raise RuntimeError("Event loop closed before pipeline completed")
+            loop._run_once()
+        return task.result()
+    finally:
+        if left:
+            enter_task(loop, current)
+
+
 if "args" in globals() and "agent" in globals() and "phase" in globals() and "log" in globals():
     try:
         _running_loop = asyncio.get_running_loop()
     except RuntimeError:
         asyncio.run(run_pipeline())
     else:
-        _running_loop.create_task(run_pipeline())
+        _run_on_running_loop(_running_loop, run_pipeline())
