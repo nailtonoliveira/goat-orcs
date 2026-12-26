@@ -1,5 +1,6 @@
 """Comprehensive unit tests for orcs_pipeline.py (Issue #7 / T5)."""
 
+import ast
 import asyncio
 import importlib.util
 import io
@@ -1025,6 +1026,212 @@ class TestOrcsPipelineTiersEnv(unittest.TestCase):
                 resolved = orcs_pipeline.load_tiers("antigravity")
             self.assertEqual(resolved, expected_new)
             self.assertEqual(stderr_buf.getvalue(), "")
+
+
+class TestOrcsPipelineEntrypoint(unittest.TestCase):
+    """Tests for running orcs_pipeline.py entrypoint with and without an active event loop."""
+
+    @staticmethod
+    def _build_yielding_primitives(
+        recorded_loops: list[asyncio.AbstractEventLoop],
+        phases: list[str],
+        logs: list[str],
+    ):
+        def _agent(prompt: str | None = None, **kwargs: Any) -> Any:
+            schema = kwargs.get("schema")
+            if schema is None:
+                async def _worker(worker_prompt: str, worker_schema: dict) -> dict:
+                    recorded_loops.append(asyncio.get_running_loop())
+                    await asyncio.sleep(0)
+                    props = set(worker_schema.get("properties", {}))
+                    if "steps" in props:
+                        return {
+                            "steps": ["Update app.py"],
+                            "target_files": ["app.py"],
+                            "verification_notes": "Run tests",
+                        }
+                    return {
+                        "changed_files": ["app.py"],
+                        "summary": "Updated app.py",
+                        "suggested_test_cmd": "",
+                    }
+
+                return _worker
+
+            async def _respond() -> dict:
+                recorded_loops.append(asyncio.get_running_loop())
+                await asyncio.sleep(0)
+                props = set(schema.get("properties", {}))
+                if "estimated_risk" in props:
+                    return {
+                        "files": ["app.py"],
+                        "key_symbols": ["main"],
+                        "summary": "Found app.py",
+                        "estimated_risk": "low",
+                        "risk_reason": "Single file",
+                    }
+                if "steps" in props:
+                    return {
+                        "steps": ["Update app.py"],
+                        "target_files": ["app.py"],
+                        "verification_notes": "Run tests",
+                    }
+                if "root_cause" in props:
+                    return {
+                        "root_cause": "Fixed bug",
+                        "changed_files": ["app.py"],
+                        "fix_summary": "Applied fix",
+                    }
+                return {"verdict": "ok", "findings": []}
+
+            return _respond()
+
+        return _agent, phases.append, logs.append
+
+    @staticmethod
+    def _exec_entrypoint(
+        *,
+        workflow_args: dict[str, Any],
+        agent_fn: Any,
+        phase_fn: Any,
+        log_fn: Any,
+    ) -> str:
+        source = PIPELINE_PATH.read_text(encoding="utf-8")
+        namespace: dict[str, Any] = {
+            "__file__": str(PIPELINE_PATH),
+            "args": workflow_args,
+            "agent": agent_fn,
+            "phase": phase_fn,
+            "log": log_fn,
+        }
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            exec(compile(source, str(PIPELINE_PATH), "exec"), namespace)
+        return buf.getvalue()
+
+    def _assert_single_json_report(self, stdout_text: str) -> dict[str, Any]:
+        stripped = stdout_text.strip()
+        report, end_idx = json.JSONDecoder().raw_decode(stripped)
+        self.assertEqual(end_idx, len(stripped))
+        self.assertIsInstance(report, dict)
+        return report
+
+    @patch("subprocess.run")
+    def test_entrypoint_under_active_event_loop_runs_to_completion_once(
+        self, mock_subprocess_run: MagicMock
+    ) -> None:
+        mock_subprocess_run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="ok", stderr=""
+        )
+        recorded_loops: list[asyncio.AbstractEventLoop] = []
+        phases: list[str] = []
+        logs: list[str] = []
+        agent_fn, phase_fn, log_fn = self._build_yielding_primitives(
+            recorded_loops, phases, logs
+        )
+
+        async def _run_inside_active_loop() -> tuple[str, asyncio.AbstractEventLoop]:
+            outer_loop = asyncio.get_running_loop()
+            outer_task = asyncio.current_task()
+            stdout_text = self._exec_entrypoint(
+                workflow_args={
+                    "task": "Fix issue 55",
+                    "test_cmd": "pytest -q",
+                    "run_diff_review": False,
+                },
+                agent_fn=agent_fn,
+                phase_fn=phase_fn,
+                log_fn=log_fn,
+            )
+            self.assertIs(asyncio.current_task(), outer_task)
+            return stdout_text, outer_loop
+
+        stdout_text, outer_loop = asyncio.run(_run_inside_active_loop())
+
+        self.assertEqual(
+            phases, ["Search", "Plan", "Edit", "Test", "Escalate & Review"]
+        )
+        self.assertGreaterEqual(len(recorded_loops), 3)
+        self.assertTrue(all(loop is outer_loop for loop in recorded_loops))
+
+        report = self._assert_single_json_report(stdout_text)
+        self.assertEqual(report["status"], "passed")
+        self.assertTrue(report["trace"]["test_passed"])
+
+    def test_entrypoint_under_active_event_loop_propagates_error_and_restores_task(
+        self,
+    ) -> None:
+        recorded_loops: list[asyncio.AbstractEventLoop] = []
+        phases: list[str] = []
+        logs: list[str] = []
+        agent_fn, phase_fn, log_fn = self._build_yielding_primitives(
+            recorded_loops, phases, logs
+        )
+
+        async def _run_failing() -> None:
+            outer_task = asyncio.current_task()
+            with self.assertRaisesRegex(ValueError, "args.task is required"):
+                self._exec_entrypoint(
+                    workflow_args={"task": "   "},
+                    agent_fn=agent_fn,
+                    phase_fn=phase_fn,
+                    log_fn=log_fn,
+                )
+            self.assertIs(asyncio.current_task(), outer_task)
+
+        asyncio.run(_run_failing())
+
+    @patch("subprocess.run")
+    def test_entrypoint_without_active_event_loop_uses_asyncio_run_once(
+        self, mock_subprocess_run: MagicMock
+    ) -> None:
+        mock_subprocess_run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="ok", stderr=""
+        )
+        recorded_loops: list[asyncio.AbstractEventLoop] = []
+        phases: list[str] = []
+        logs: list[str] = []
+        agent_fn, phase_fn, log_fn = self._build_yielding_primitives(
+            recorded_loops, phases, logs
+        )
+
+        stdout_text = self._exec_entrypoint(
+            workflow_args={
+                "task": "Fix issue 55",
+                "test_cmd": "pytest -q",
+                "run_diff_review": False,
+            },
+            agent_fn=agent_fn,
+            phase_fn=phase_fn,
+            log_fn=log_fn,
+        )
+
+        self.assertEqual(
+            phases, ["Search", "Plan", "Edit", "Test", "Escalate & Review"]
+        )
+        report = self._assert_single_json_report(stdout_text)
+        self.assertEqual(report["status"], "passed")
+
+    def test_module_syntax_valid_and_import_has_no_side_effects(self) -> None:
+        source = PIPELINE_PATH.read_text(encoding="utf-8")
+        # Standard compile/parse without PyCF_ALLOW_TOP_LEVEL_AWAIT ensures no top-level await.
+        ast.parse(source, filename=str(PIPELINE_PATH))
+        compile(source, str(PIPELINE_PATH), "exec")
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            module = load_orcs_pipeline()
+        self.assertTrue(asyncio.iscoroutinefunction(module.run_pipeline))
+        self.assertEqual(buf.getvalue(), "")
+
+    def test_run_on_running_loop_fallback_without_run_once(self) -> None:
+        async def _sample() -> str:
+            await asyncio.sleep(0)
+            return "fallback-ok"
+
+        fake_loop = MagicMock(spec=[])  # No _run_once attribute
+        result = orcs_pipeline._run_on_running_loop(fake_loop, _sample())
+        self.assertEqual(result, "fallback-ok")
 
 
 if __name__ == "__main__":
